@@ -20,6 +20,7 @@ package com.watabou.pixeldungeon.scenes;
 import java.io.IOException;
 import java.util.ArrayList;
 
+import com.optimum.dungeon.Lighting;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Group;
@@ -187,6 +188,9 @@ public class GameScene extends PixelScene {
 		fog = new FogOfWar( Level.WIDTH, Level.HEIGHT );
 		fog.updateVisibility( Dungeon.visible, Dungeon.level.visited, Dungeon.level.mapped );
 		add( fog );
+		
+		// Optimum Dungeon: light over the floor (the hero's torch, the stairs)
+		add( new Lighting() );
 		
 		brightness( PixelDungeon.brightness() );
 		
