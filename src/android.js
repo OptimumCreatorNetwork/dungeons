@@ -93,7 +93,11 @@ rt.GLES20 = GLES20; rt.GL10 = GLES20;
 // constants are needed before there is a canvas (classes read them when they are set up)
 if (typeof WebGLRenderingContext !== 'undefined') for (const k in WebGLRenderingContext) if (/^[A-Z0-9_]+$/.test(k)) GLES20['GL_' + k] = WebGLRenderingContext[k];
 rt.GLUtils = { texImage2D(target, level, bmp) {   // Android uploads bitmaps with their colours premultiplied by alpha
-  bmp.sync(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(target, level, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp.canvas); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  bmp.sync(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  // the bitmap's own pixel data when it has it (exact), otherwise its canvas
+  if (bmp.data) gl.texImage2D(target, level, gl.RGBA, bmp.width, bmp.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(bmp.data.data.buffer));
+  else gl.texImage2D(target, level, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp.canvas);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
 } };
 
 /* ---------- android.graphics.Bitmap on a canvas (pixels kept in memory for getPixel) ---------- */
@@ -101,8 +105,11 @@ const mkCanvas = (w, h) => { if (typeof OffscreenCanvas !== 'undefined') return 
 class Bitmap extends Obj {
   constructor(w, h, source) {
     super(); this.width = w; this.height = h; this.canvas = mkCanvas(Math.max(1, w), Math.max(1, h)); this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
-    if (source) this.ctx.drawImage(source, 0, 0);
     this.data = null; this.dirty = false; this.recycled = false;
+    if (source && source.rgba) {   // exact pixels from src/png.js: kept as the bitmap's data, so reading never goes through the canvas
+      this.data = new ImageData(source.rgba, source.width, source.height); this.u32 = new Uint32Array(this.data.data.buffer);
+      this.ctx.putImageData(this.data, 0, 0);
+    } else if (source) this.ctx.drawImage(source, 0, 0);
   }
   pixels() { if (!this.data) { this.data = this.ctx.getImageData(0, 0, this.width, this.height); this.u32 = new Uint32Array(this.data.data.buffer); } return this.u32; }
   sync() { if (this.dirty && this.data) { this.ctx.putImageData(this.data, 0, 0); this.dirty = false; } }
