@@ -1,7 +1,17 @@
 // Index of the Java sources: classes, fields, methods, constructors (for the translator)
 const Parser = require('web-tree-sitter'); const fs = require('fs'), path = require('path');
 async function parser() { await Parser.init(); const J = await Parser.Language.load(require.resolve('tree-sitter-wasms/out/tree-sitter-java.wasm')); const p = new Parser(); p.setLanguage(J); return p; }
-function files(...roots) { const out = []; const walk = (d) => { for (const f of fs.readdirSync(d)) { const q = path.join(d, f); if (fs.statSync(q).isDirectory()) walk(q); else if (q.endsWith('.java')) out.push(q); } }; roots.forEach(walk); return out; }
+/* Java sources: the original's, with Optimum Dungeon's changes on top. A file in mods/ (same package path, e.g.
+   mods/com/watabou/pixeldungeon/scenes/TitleScene.java) replaces the original file; a new file there adds a class. */
+const MODS = path.join(__dirname, '..', 'mods');
+function files(...roots) {
+  const out = []; const seen = new Set();
+  const walk = (d, root) => { for (const f of fs.readdirSync(d)) { const q = path.join(d, f); if (fs.statSync(q).isDirectory()) walk(q, root); else if (q.endsWith('.java')) {
+    const rel = path.relative(root, q); seen.add(rel); const mod = path.join(MODS, rel); out.push(fs.existsSync(mod) ? mod : q); } } };
+  roots.forEach((r) => walk(r, r));
+  if (fs.existsSync(MODS)) { const add = (d) => { for (const f of fs.readdirSync(d)) { const q = path.join(d, f); if (fs.statSync(q).isDirectory()) add(q); else if (q.endsWith('.java') && !seen.has(path.relative(MODS, q))) out.push(q); } }; add(MODS); }
+  return out;
+}
 const kid = (n, t) => n.namedChildren.find(c => c.type === t);
 const field = (n, f) => n.childForFieldName(f);
 function typeText(t) { if (!t) return null; let s = t.text.replace(/\s+/g, ''); return s; }

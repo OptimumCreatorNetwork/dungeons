@@ -5,6 +5,7 @@
   G.onGameError = (e) => { G.__errs = (G.__errs || []).concat([(e && e.stack) || String(e)]).slice(-20); console.error(e); G.__firstErr = G.__firstErr || (e && e.stack) || String(e); if (!G.__errShown) { G.__errShown = true; const box = document.getElementById('error'); if (box) { box.textContent = 'Something went wrong: ' + (e && e.message || e); box.style.display = 'block'; } } };
   try {
     const list = await (await fetch((G.BUILD_BASE || 'build/') + 'assets.json')).json();
+    for (const n of list.own || []) J.ownAssets.add(n);
     let done = 0; const total = list.images.length;
     // pictures are decoded up front, because the game reads them straight away when it needs them
     await Promise.all(list.images.map(name => new Promise((ok, fail) => {

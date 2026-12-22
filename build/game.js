@@ -1359,7 +1359,7 @@ J.def('Hero', 'com.watabou.pixeldungeon.actors.hero.Hero', () => class Hero exte
   static STRENGTH = null;
   static LEVEL = null;
   static EXPERIENCE = null;
-  static $clinit() {  Hero.TXT_LEAVE = "One does not simply leave Pixel Dungeon."; Hero.TXT_LEVEL_UP = "level up!"; Hero.TXT_NEW_LEVEL = ("Welcome to level %d! Now you are healthier and more focused. " + "It's easier for you to hit enemies and dodge their attacks."); Hero.TXT_YOU_NOW_HAVE = "You now have %s"; Hero.TXT_SOMETHING_ELSE = "There is something else here"; Hero.TXT_LOCKED_CHEST = "This chest is locked and you don't have matching key"; Hero.TXT_LOCKED_DOOR = "You don't have a matching key"; Hero.TXT_NOTICED_SMTH = "You noticed something"; Hero.TXT_WAIT = "..."; Hero.TXT_SEARCH = "search"; Hero.STARTING_STR = 10; Hero.TIME_TO_REST = 1; Hero.TIME_TO_SEARCH = 2; Hero.ATTACK = "attackSkill"; Hero.DEFENSE = "defenseSkill"; Hero.STRENGTH = "STR"; Hero.LEVEL = "lvl"; Hero.EXPERIENCE = "exp"; }
+  static $clinit() {  Hero.TXT_LEAVE = "One does not simply leave Optimum Dungeon."; Hero.TXT_LEVEL_UP = "level up!"; Hero.TXT_NEW_LEVEL = ("Welcome to level %d! Now you are healthier and more focused. " + "It's easier for you to hit enemies and dodge their attacks."); Hero.TXT_YOU_NOW_HAVE = "You now have %s"; Hero.TXT_SOMETHING_ELSE = "There is something else here"; Hero.TXT_LOCKED_CHEST = "This chest is locked and you don't have matching key"; Hero.TXT_LOCKED_DOOR = "You don't have a matching key"; Hero.TXT_NOTICED_SMTH = "You noticed something"; Hero.TXT_WAIT = "..."; Hero.TXT_SEARCH = "search"; Hero.STARTING_STR = 10; Hero.TIME_TO_REST = 1; Hero.TIME_TO_SEARCH = 2; Hero.ATTACK = "attackSkill"; Hero.DEFENSE = "defenseSkill"; Hero.STRENGTH = "STR"; Hero.LEVEL = "lvl"; Hero.EXPERIENCE = "exp"; }
   static { Object.assign(this.prototype, { "heroClass": null, "subClass": null, "$attackSkill": 0, "$defenseSkill": 0, "$ready": false, "curAction": null, "lastAction": null, "enemy": null, "killerGlyph": null, "theKey": null, "restoreHealth": false, "rangedWeapon": null, "belongings": null, "$STR": 0, "weakened": false, "awareness": 0, "lvl": 0, "$exp": 0, "$visibleEnemies": null }); }
   heroClass = $K.HeroClass.ROGUE;
   subClass = $K.HeroSubClass.NONE;
@@ -3967,7 +3967,7 @@ J.def('LloydsBeacon', 'com.watabou.pixeldungeon.items.LloydsBeacon', () => class
   static DEPTH = null;
   static POS = null;
   static WHITE = null;
-  static $clinit() {  LloydsBeacon.TXT_PREVENTING = "Strong magic aura of this place prevents you from using the lloyd's beacon!"; LloydsBeacon.TXT_CREATURES = "Psychic aura of neighbouring creatures doesn't allow you to use the lloyd's beacon at this moment."; LloydsBeacon.TXT_RETURN = "The lloyd's beacon is successfully set at your current location, now you can return here anytime."; LloydsBeacon.TXT_INFO = "Lloyd's beacon is an intricate magic device, that allows you to return to a place you have already been."; LloydsBeacon.TXT_SET = "\n\nThis beacon was set somewhere on the level %d of Pixel Dungeon."; LloydsBeacon.TIME_TO_USE = 1; LloydsBeacon.AC_SET = "SET"; LloydsBeacon.AC_RETURN = "RETURN"; LloydsBeacon.DEPTH = "depth"; LloydsBeacon.POS = "pos"; LloydsBeacon.WHITE = new $K.ItemSprite_Glowing(0xFFFFFF); }
+  static $clinit() {  LloydsBeacon.TXT_PREVENTING = "Strong magic aura of this place prevents you from using the lloyd's beacon!"; LloydsBeacon.TXT_CREATURES = "Psychic aura of neighbouring creatures doesn't allow you to use the lloyd's beacon at this moment."; LloydsBeacon.TXT_RETURN = "The lloyd's beacon is successfully set at your current location, now you can return here anytime."; LloydsBeacon.TXT_INFO = "Lloyd's beacon is an intricate magic device, that allows you to return to a place you have already been."; LloydsBeacon.TXT_SET = "\n\nThis beacon was set somewhere on level %d of Optimum Dungeon."; LloydsBeacon.TIME_TO_USE = 1; LloydsBeacon.AC_SET = "SET"; LloydsBeacon.AC_RETURN = "RETURN"; LloydsBeacon.DEPTH = "depth"; LloydsBeacon.POS = "pos"; LloydsBeacon.WHITE = new $K.ItemSprite_Glowing(0xFFFFFF); }
   static { Object.assign(this.prototype, { "returnDepth": 0, "returnPos": 0 }); }
   returnDepth = -1;
   $ib1 = (() => { this.$name = "lloyd's beacon"; this.$image = $K.ItemSpriteSheet.BEACON; this.unique = true; })();
@@ -7053,7 +7053,7 @@ J.def('GameScene', 'com.watabou.pixeldungeon.scenes.GameScene', () => class Game
   static $scene = null;
   static cellSelector = null;
   static defaultCellListener = null;
-  static $clinit() {  GameScene.TXT_WELCOME = "Welcome to the level %d of Pixel Dungeon!"; GameScene.TXT_WELCOME_BACK = "Welcome back to the level %d of Pixel Dungeon!"; GameScene.TXT_NIGHT_MODE = "Be cautious, since the dungeon is even more dangerous at night!"; GameScene.TXT_CHASM = "Your steps echo across the dungeon."; GameScene.TXT_WATER = "You hear the water splashing around you."; GameScene.TXT_GRASS = "The smell of vegetation is thick in the air."; GameScene.TXT_SECRETS = "The atmosphere hints that this floor hides many secrets."; GameScene.defaultCellListener = (($o82) => new (class  extends J.Obj {
+  static $clinit() {  GameScene.TXT_WELCOME = "Welcome to level %d of Optimum Dungeon!"; GameScene.TXT_WELCOME_BACK = "Welcome back to level %d of Optimum Dungeon!"; GameScene.TXT_NIGHT_MODE = "Be cautious, since the dungeon is even more dangerous at night!"; GameScene.TXT_CHASM = "Your steps echo across the dungeon."; GameScene.TXT_WATER = "You hear the water splashing around you."; GameScene.TXT_GRASS = "The smell of vegetation is thick in the air."; GameScene.TXT_SECRETS = "The atmosphere hints that this floor hides many secrets."; GameScene.defaultCellListener = (($o82) => new (class  extends J.Obj {
   static $ifaces = ['CellSelector_Listener'];
   onSelect(cell) { if ($K.Dungeon.hero.handle(cell)) { $K.Dungeon.hero.next(); } }
   prompt() { return null; }
@@ -7428,7 +7428,7 @@ J.def('TitleScene', 'com.watabou.pixeldungeon.scenes.TitleScene', () => class Ti
   static TXT_BADGES = null;
   static TXT_ABOUT = null;
   static $clinit() {  TitleScene.TXT_PLAY = "Play"; TitleScene.TXT_HIGHSCORES = "Rankings"; TitleScene.TXT_BADGES = "Badges"; TitleScene.TXT_ABOUT = "About"; }
-  create() { const $this = this; super.create(); $K.Music.INSTANCE.play($K.Assets.THEME, true); $K.Music.INSTANCE.volume(1); $K.PixelScene.uiCamera.$visible = false; let w = $K.Camera.main.$width; let h = $K.Camera.main.$height; let archs = new $K.Archs(); archs.setSize(w, h); this.add(archs); let title = $K.BannerSprites.get($K.BannerSprites_Type.PIXEL_DUNGEON); this.add(title); let height = title.$height + (($K.PixelDungeon.landscape() ? $K.TitleScene_DashboardItem.SIZE : $K.TitleScene_DashboardItem.SIZE * 2)); title.x = (w - title.width()) / 2; title.y = (h - height) / 2; this.placeTorch(title.x + 18, title.y + 20); this.placeTorch(title.x + title.$width - 18, title.y + 20); let signs = (($o94) => new (class  extends $K.Image {
+  create() { const $this = this; super.create(); $K.Music.INSTANCE.play($K.Assets.THEME, true); $K.Music.INSTANCE.volume(1); $K.PixelScene.uiCamera.$visible = false; let w = $K.Camera.main.$width; let h = $K.Camera.main.$height; let archs = new $K.Archs(); archs.setSize(w, h); this.add(archs); let title = $K.BannerSprites.get($K.BannerSprites_Type.PIXEL_DUNGEON); this.add(title); let height = title.$height + (($K.PixelDungeon.landscape() ? $K.TitleScene_DashboardItem.SIZE : $K.TitleScene_DashboardItem.SIZE * 2)); title.x = (w - title.width()) / 2; title.y = (h - height) / 2;  this.placeTorch(title.x - 3, title.y + 22); this.placeTorch(title.x + title.$width + 3, title.y + 22); let signs = (($o94) => new (class  extends $K.Image {
   static { Object.assign(this.prototype, { "time": 0 }); }
   time = 0;
   update() { super.update(); this.am = J.rt.Math.sin(-(this.time += $K.Game.elapsed)); }
@@ -8866,7 +8866,7 @@ J.def('Toolbar_PickedUpItem', 'com.watabou.pixeldungeon.ui.Toolbar.PickedUpItem'
 J.def('Window', 'com.watabou.pixeldungeon.ui.Window', () => class Window extends $K.Group {
   static $fqn = 'com.watabou.pixeldungeon.ui.Window'; static $ifaces = ['Signal_Listener'];
   static TITLE_COLOR = 0;
-  static $clinit() {  Window.TITLE_COLOR = 0xFFFF44; }
+  static $clinit() {  Window.TITLE_COLOR = 0xFF7AC8; }
   static { Object.assign(this.prototype, { "$width": 0, "$height": 0, "blocker": null, "$shadow": null, "chrome": null }); }
   constructor(...a) { const r = Window['$pre' + J.ov(a, [[], ['int','int'], ['int','int','NinePatch']], (a) => [(a) => true, (a) => typeof a[0] === 'number' && typeof a[1] === 'number', (a) => typeof a[0] === 'number' && typeof a[1] === 'number' && (a[2] == null || J.is(a[2], $K.NinePatch))])](...a); super(...r.sup); for (const [k, p] of r.chain) Window.prototype['$ct' + k].call(this, ...p); }
   static $pre0() { const r = Window.$pre2(0, 0, $K.Chrome.get($K.Chrome_Type.WINDOW)); r.chain.push([0, []]); return r; }
@@ -9019,7 +9019,7 @@ J.def('WndBag_ItemButton', 'com.watabou.pixeldungeon.windows.WndBag.ItemButton',
   static NORMAL = 0;
   static EQUIPPED = 0;
   static NBARS = 0;
-  static $clinit() {  ItemButton.NORMAL = 0xFF4A4D44; ItemButton.EQUIPPED = 0xFF63665B; ItemButton.NBARS = 3; }
+  static $clinit() {  ItemButton.NORMAL = 0xFF2B2450; ItemButton.EQUIPPED = 0xFF473B7A; ItemButton.NBARS = 3; }
   static { Object.assign(this.prototype, { "$item": null, "bg": null, "$durability": null }); }
   $_outer = J.takeOuter();
   constructor(...a) { const r = ItemButton.$pre0(...a); super(...r.sup); for (const [k, p] of r.chain) ItemButton.prototype['$ct' + k].call(this, ...p); }

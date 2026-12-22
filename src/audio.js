@@ -6,7 +6,9 @@ const J = G.J;
 let ctx = null; const ac = () => ctx || (ctx = new (G.AudioContext || G.webkitAudioContext)());
 // browsers start sound only after the player touches the page
 const unlock = () => { try { ac().resume(); } catch {} }; addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
-J.assetUrl = (n) => (G.ASSET_BASE || 'assets/') + n;
+// Optimum Dungeon's own artwork (art/) replaces the original's file of the same name
+J.ownAssets = J.ownAssets || new Set();
+J.assetUrl = (n) => J.ownAssets.has(n) ? (G.ART_BASE || 'art/') + n : (G.ASSET_BASE || 'assets/') + n;
 
 const buffers = new Map();
 function load(name) {

@@ -27,7 +27,7 @@ J.def('Game', 'com.watabou.noosa.Game', () => class Game extends J.Obj {
     const c = this.canvas = document.getElementById('game');
     const gl = c.getContext('webgl', { alpha: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true, stencil: false, depth: false });
     if (!gl) throw new Error('This browser can\'t run WebGL, which the game needs.');
-    rt.GLES20.attach(gl);
+    rt.GLES20.attach(gl); G.ODPost && G.ODPost.init(gl);
     this.resize(); addEventListener('resize', () => this.resize());
     this.input(c);
     // onSurfaceCreated
@@ -55,8 +55,10 @@ J.def('Game', 'com.watabou.noosa.Game', () => class Game extends J.Obj {
     this.$step = this.now === 0 ? 0 : Math.min(250, rightNow - this.now); this.now = rightNow;
     this.doStep();
     $K.NoosaScript.get().resetCamera();
+    const fx = G.ODPost && G.ODPost.begin(Game.$width, Game.$height);   // the modern look draws via an offscreen picture
     rt.GLES20.glScissor(0, 0, Game.$width, Game.$height); rt.GLES20.glClear(rt.GLES20.GL_COLOR_BUFFER_BIT);
     this.draw();
+    if (fx) G.ODPost.end();
   }
   doStep() {
     if (this.requestedReset) { this.requestedReset = false; this.requestedScene = this.sceneClass.newInstance(); this.switchScene$(); }
