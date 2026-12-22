@@ -88,7 +88,11 @@ J.def('Game', 'com.watabou.noosa.Game', () => class Game extends J.Obj {
     const down = new Map();   // pointer id → position
     const ptrs = () => [...down].map(([id, p]) => ({ id, x: p.x, y: p.y }));
     const idx = (id) => [...down.keys()].indexOf(id);
-    c.addEventListener('pointerdown', (e) => { e.preventDefault(); c.setPointerCapture(e.pointerId); const first = down.size === 0; down.set(e.pointerId, pos(e)); this.motionEvents.add(new ME(first ? ME.ACTION_DOWN : ME.ACTION_POINTER_DOWN, ptrs(), idx(e.pointerId))); });
+    // stopping the browser's default on pointerdown also stops it giving the page keyboard focus, which matters when the
+    // game is embedded in a frame (as on the Optimum Games pages): so take focus ourselves
+    const takeFocus = () => { try { if (document.activeElement !== c) c.focus({ preventScroll: true }); G.focus(); } catch {} };
+    takeFocus(); addEventListener('load', takeFocus);
+    c.addEventListener('pointerdown', (e) => { e.preventDefault(); takeFocus(); c.setPointerCapture(e.pointerId); const first = down.size === 0; down.set(e.pointerId, pos(e)); this.motionEvents.add(new ME(first ? ME.ACTION_DOWN : ME.ACTION_POINTER_DOWN, ptrs(), idx(e.pointerId))); });
     c.addEventListener('pointermove', (e) => { if (!down.has(e.pointerId)) { this.hover = pos(e); return; } down.set(e.pointerId, pos(e)); this.motionEvents.add(new ME(ME.ACTION_MOVE, ptrs(), 0)); });
     const up = (e) => { if (!down.has(e.pointerId)) return; down.set(e.pointerId, pos(e)); const last = down.size === 1, i = idx(e.pointerId), p = ptrs(); this.motionEvents.add(new ME(last ? ME.ACTION_UP : ME.ACTION_POINTER_UP, p, i)); down.delete(e.pointerId); };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);

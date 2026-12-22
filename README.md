@@ -52,11 +52,11 @@ Tap or click to move, attack and pick things up, as in the original. On a keyboa
 
 | Key | Does |
 |---|---|
-| Arrows, W A X D, numpad | Move one step (Q E Z C or numpad 7 9 1 3 for diagonals); hold to keep walking |
+| Arrows, W A S D, numpad | Move one step (Q E Z C or numpad 7 9 1 3 for diagonals); hold to keep walking |
 | Space, numpad 5 | Wait a turn |
 | Enter | Act on your own tile (pick up, take the stairs) |
 | I or B | Backpack |
-| S | Search |
+| R | Search |
 | F | Glow effects on or off |
 | Escape | Back / close a window |
 
