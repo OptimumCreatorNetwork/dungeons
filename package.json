@@ -1,0 +1,15 @@
+{
+  "name": "optimum-dungeon",
+  "version": "0.1.0",
+  "description": "Optimum Dungeon: a modernised, expanded Pixel Dungeon for the browser and for streaming with Optimum Creator Studio",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "scripts": {
+    "translate": "node tools/jtrans.js build/game.js",
+    "test": "node tests/headless.js"
+  },
+  "devDependencies": {
+    "tree-sitter-wasms": "^0.1.12",
+    "web-tree-sitter": "0.22.6"
+  }
+}
