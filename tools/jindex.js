@@ -12,6 +12,14 @@ function files(...roots) {
   if (fs.existsSync(MODS)) { const add = (d) => { for (const f of fs.readdirSync(d)) { const q = path.join(d, f); if (fs.statSync(q).isDirectory()) add(q); else if (q.endsWith('.java') && !seen.has(path.relative(MODS, q))) out.push(q); } }; add(MODS); }
   return out;
 }
+/* Java keeps a class's private field apart from a parent's field of the same name; JavaScript would merge them.
+   These few are renamed while reading (the original files stay unchanged). */
+const RENAME = { 'effects/Lightning.java': ['length', 'nCells'], 'effects/MagicMissile.java': ['time', 'flight'], 'effects/Enchanting.java': ['phase', 'enchPhase'], 'effects/particles/WindParticle.java': ['size', 'windSize'], 'scenes/SurfaceScene.java': ['angle', 'swayAngle'] };
+function readJava(f) {
+  let src = fs.readFileSync(f, 'utf8'); const q = f.split(path.sep).join('/');
+  for (const k in RENAME) if (q.endsWith('pixeldungeon/' + k)) src = src.replace(new RegExp('(?<!\\.)\\b' + RENAME[k][0] + '\\b(?!\\s*\\()', 'g'), RENAME[k][1]).replace(new RegExp('this\\.' + RENAME[k][0] + '\\b(?!\\s*\\()', 'g'), 'this.' + RENAME[k][1]);
+  return src;
+}
 const kid = (n, t) => n.namedChildren.find(c => c.type === t);
 const field = (n, f) => n.childForFieldName(f);
 function typeText(t) { if (!t) return null; let s = t.text.replace(/\s+/g, ''); return s; }
@@ -19,7 +27,7 @@ function baseType(s) { return s ? s.replace(/<.*>/, '').replace(/\[\]/g, '') : s
 function index(p, list) {
   const classes = new Map();
   for (const f of list) {
-    const src = fs.readFileSync(f, 'utf8'), tree = p.parse(src), root = tree.rootNode;
+    const src = readJava(f), tree = p.parse(src), root = tree.rootNode;
     const pkg = (kid(root, 'package_declaration') || { namedChildren: [] }).namedChildren.map(x => x.text)[0] || '';
     const imports = root.namedChildren.filter(c => c.type === 'import_declaration').map(c => c.text.replace(/^import\s+(static\s+)?/, '').replace(/;$/, '').trim());
     const visit = (n, outer) => {
@@ -51,7 +59,7 @@ function index(p, list) {
   }
   return classes;
 }
-module.exports = { parser, files, index, typeText, baseType };
+module.exports = { readJava, parser, files, index, typeText, baseType };
 if (require.main === module) (async () => {
   const p = await parser(), list = files(require('path').join(__dirname, '..', 'original', 'pixel-dungeon', 'src'), require('path').join(__dirname, '..', 'original', 'PD-classes')); const cls = index(p, list);
   console.log(cls.size, 'classes');

@@ -1758,7 +1758,7 @@ J.def('Goo', 'com.watabou.pixeldungeon.actors.mobs.Goo', () => class Goo extends
   attackProc(enemy, damage) { if ($K.Random.Int(3) === 0) { $K.Buff.affect(enemy, $K.Ooze); enemy.$sprite.burst(0x000000, 5); } return damage; }
   doAttack(enemy) { const $this = this; if (this.pumpedUp) { if ($K.Level.adjacent(this.$pos, enemy.$pos)) {  this.jumped = false; return super.doAttack(enemy); } else {  this.jumped = true; if ($K.Ballistica.cast(this.$pos, enemy.$pos, false, true) === enemy.$pos) { let dest = $K.Ballistica.trace[$K.Ballistica.$distance - 2]; let afterJump = (($o5) => new (class  extends J.Obj {
   static $ifaces = ['Callback'];
-  call() { $o5.move(dest); $K.Dungeon.$level.mobPress($o5); Goo.doAttack(enemy); }
+  call() { $o5.move(dest); $K.Dungeon.$level.mobPress($o5); $K.Mob.prototype.doAttack.call($o5, enemy); }
 })())(this); if ($K.Dungeon.$visible[this.$pos] || $K.Dungeon.$visible[dest]) { this.$sprite.jump(this.$pos, dest, afterJump); return false; } else { afterJump.call(); return true; } } else { this.$sprite.idle(); this.pumpedUp = false; return true; } } } else { if ($K.Random.Int(3) > 0) {  return super.doAttack(enemy); } else {  this.pumpedUp = true; this.spend(Goo.PUMP_UP_DELAY); (this.$sprite).pumpUp(); if ($K.Dungeon.$visible[this.$pos]) { this.$sprite.showStatus($K.CharSprite.NEGATIVE, "!!!"); $K.GLog.n("Goo is pumping itself up!"); } return true; } } }
   attack(enemy) { let result = super.attack(enemy); this.pumpedUp = false; return result; }
   getCloser(target) { this.pumpedUp = false; return super.getCloser(target); }
@@ -2806,11 +2806,11 @@ J.def('Enchanting', 'com.watabou.pixeldungeon.effects.Enchanting', () => class E
   static FADE_OUT_TIME = 0;
   static ALPHA = 0;
   static $clinit() {  Enchanting.SIZE = 16; Enchanting.FADE_IN_TIME = 0.2; Enchanting.STATIC_TIME = 1.0; Enchanting.FADE_OUT_TIME = 0.4; Enchanting.ALPHA = 0.6; }
-  static { Object.assign(this.prototype, { "$color": 0, "$target": null, "phase": null, "$duration": 0, "passed": 0 }); }
+  static { Object.assign(this.prototype, { "$color": 0, "$target": null, "enchPhase": null, "$duration": 0, "passed": 0 }); }
   constructor(...a) { const r = Enchanting.$pre0(...a); super(...r.sup); for (const [k, p] of r.chain) Enchanting.prototype['$ct' + k].call(this, ...p); }
   static $pre0(item) { return { sup: [item.image(), null], chain: [[0, [item]]] }; }
-  $ct0(item) { this.originToCenter(); this.$color = item.glowing().$color; this.phase = $K.Enchanting_Phase.FADE_IN; this.$duration = Enchanting.FADE_IN_TIME; this.passed = 0; }
-  update() { super.update(); this.x = this.$target.$sprite.center().x - J.i(Enchanting.SIZE / 2); this.y = this.$target.$sprite.y - Enchanting.SIZE; switch (this.phase) { case $K.Enchanting_Phase.FADE_IN: this.alpha(this.passed / this.$duration * Enchanting.ALPHA); this.$scale.set(this.passed / this.$duration); break; case $K.Enchanting_Phase.STATIC: this.tint(this.$color, this.passed / this.$duration * 0.8); break; case $K.Enchanting_Phase.FADE_OUT: this.alpha((1 - this.passed / this.$duration) * Enchanting.ALPHA); this.$scale.set(1 + this.passed / this.$duration); break; } if ((this.passed += $K.Game.elapsed) > this.$duration) { switch (this.phase) { case $K.Enchanting_Phase.FADE_IN: this.phase = $K.Enchanting_Phase.STATIC; this.$duration = Enchanting.STATIC_TIME; break; case $K.Enchanting_Phase.STATIC: this.phase = $K.Enchanting_Phase.FADE_OUT; this.$duration = Enchanting.FADE_OUT_TIME; break; case $K.Enchanting_Phase.FADE_OUT: this.kill(); break; } this.passed = 0; } }
+  $ct0(item) { this.originToCenter(); this.$color = item.glowing().$color; this.enchPhase = $K.Enchanting_Phase.FADE_IN; this.$duration = Enchanting.FADE_IN_TIME; this.passed = 0; }
+  update() { super.update(); this.x = this.$target.$sprite.center().x - J.i(Enchanting.SIZE / 2); this.y = this.$target.$sprite.y - Enchanting.SIZE; switch (this.enchPhase) { case $K.Enchanting_Phase.FADE_IN: this.alpha(this.passed / this.$duration * Enchanting.ALPHA); this.$scale.set(this.passed / this.$duration); break; case $K.Enchanting_Phase.STATIC: this.tint(this.$color, this.passed / this.$duration * 0.8); break; case $K.Enchanting_Phase.FADE_OUT: this.alpha((1 - this.passed / this.$duration) * Enchanting.ALPHA); this.$scale.set(1 + this.passed / this.$duration); break; } if ((this.passed += $K.Game.elapsed) > this.$duration) { switch (this.enchPhase) { case $K.Enchanting_Phase.FADE_IN: this.enchPhase = $K.Enchanting_Phase.STATIC; this.$duration = Enchanting.STATIC_TIME; break; case $K.Enchanting_Phase.STATIC: this.enchPhase = $K.Enchanting_Phase.FADE_OUT; this.$duration = Enchanting.FADE_OUT_TIME; break; case $K.Enchanting_Phase.FADE_OUT: this.kill(); break; } this.passed = 0; } }
   static show(ch, item) { if (!ch.$sprite.$visible) { return; } let sprite = new Enchanting(item); sprite.$target = ch; ch.$sprite.parent$.add(sprite); }
 });
 J.def('Enchanting_Phase', 'com.watabou.pixeldungeon.effects.Enchanting.Phase', () => class Phase extends J.Enum {
@@ -2906,7 +2906,7 @@ J.def('Halo', 'com.watabou.pixeldungeon.effects.Halo', () => class Halo extends 
   $ct1(radius, color, brightness) { this.hardlight(color); this.alpha(this.$brightness = brightness); this.radius(radius); }
   point$F_F(x, y) { this.x = x - Halo.RADIUS; this.y = y - Halo.RADIUS; return this; }
   radius(value) { this.$scale.set((this.$radius = value) / Halo.RADIUS); }
-  point(...a) { if (a.length === 2 && typeof a[0] === 'number' && typeof a[1] === 'number') return this.point$F_F(...a); if (a.length === 1) return this.point$PointF(...a); if (a.length === 1) return this.point$Point(...a); if (a.length === 0) return this.point$v(...a); return this.point$v(...a); }
+  point(...a) { if (a.length === 2 && typeof a[0] === 'number' && typeof a[1] === 'number') return this.point$F_F(...a); if (a.length === 1 && (a[0] == null || J.is(a[0], $K.PointF))) return this.point$PointF(...a); if (a.length === 1 && (a[0] == null || J.is(a[0], $K.Point))) return this.point$Point(...a); if (a.length === 0) return this.point$v(...a); return this.point$v(...a); }
 });
 
 J.def('IceBlock', 'com.watabou.pixeldungeon.effects.IceBlock', () => class IceBlock extends $K.Gizmo {
@@ -2946,11 +2946,11 @@ J.def('Lightning', 'com.watabou.pixeldungeon.effects.Lightning', () => class Lig
   static DURATION = 0;
   static A = 0;
   static $clinit() {  Lightning.DURATION = 0.3; Lightning.A = 180 / J.rt.Math.PI; }
-  static { Object.assign(this.prototype, { "life": 0, "length": 0, "cx": null, "cy": null, "arcsS": null, "arcsE": null, "callback": null }); }
+  static { Object.assign(this.prototype, { "life": 0, "nCells": 0, "cx": null, "cy": null, "arcsS": null, "arcsE": null, "callback": null }); }
   constructor(...a) { const r = Lightning.$pre0(...a); super(...r.sup); for (const [k, p] of r.chain) Lightning.prototype['$ct' + k].call(this, ...p); }
-  static $pre0(cells, length$, callback) { return { sup: [], chain: [[0, [cells, length$, callback]]] }; }
-  $ct0(cells, length$, callback) { this.callback = callback; let proto = $K.Effects.get($K.Effects_Type.LIGHTNING); let ox = 0; let oy = proto.$height / 2; this.length = length$; this.cx = J.newArr([length$], 0, 'float'); this.cy = J.newArr([length$], 0, 'float'); for (let i = 0; i < length$; i++) { let c = cells[i]; this.cx[i] = (c % $K.Level.WIDTH + 0.5) * $K.DungeonTilemap.SIZE; this.cy[i] = (J.i(c / $K.Level.WIDTH) + 0.5) * $K.DungeonTilemap.SIZE; } this.arcsS = J.newArr([length$ - 1], null); this.arcsE = J.newArr([length$ - 1], null); for (let i = 0; i < length$ - 1; i++) { let arc = this.arcsS[i] = new $K.Image(proto); arc.x = this.cx[i] - arc.origin.x; arc.y = this.cy[i] - arc.origin.y; arc.origin.set(ox, oy); this.add(arc); arc = this.arcsE[i] = new $K.Image(proto); arc.origin.set(ox, oy); this.add(arc); } this.life = Lightning.DURATION; $K.Sample.INSTANCE.play($K.Assets.SND_LIGHTNING); }
-  update() { super.update(); if ((this.life -= $K.Game.elapsed) < 0) { this.killAndErase(); if (this.callback != null) { this.callback.call(); } } else { let alpha = this.life / Lightning.DURATION; for (let i = 0; i < this.length - 1; i++) { let sx = this.cx[i]; let sy = this.cy[i]; let ex = this.cx[i + 1]; let ey = this.cy[i + 1]; let x2 = (sx + ex) / 2 + $K.Random.Float(-4, +4); let y2 = (sy + ey) / 2 + $K.Random.Float(-4, +4); let dx = x2 - sx; let dy = y2 - sy; let arc = this.arcsS[i]; arc.am = alpha; arc.$angle = (J.rt.Math.atan2(dy, dx) * Lightning.A); arc.$scale.x = J.rt.Math.sqrt(dx * dx + dy * dy) / arc.$width; dx = ex - x2; dy = ey - y2; arc = this.arcsE[i]; arc.am = alpha; arc.$angle = (J.rt.Math.atan2(dy, dx) * Lightning.A); arc.$scale.x = J.rt.Math.sqrt(dx * dx + dy * dy) / arc.$width; arc.x = x2 - arc.origin.x; arc.y = y2 - arc.origin.x; } } }
+  static $pre0(cells, nCells, callback) { return { sup: [], chain: [[0, [cells, nCells, callback]]] }; }
+  $ct0(cells, nCells, callback) { this.callback = callback; let proto = $K.Effects.get($K.Effects_Type.LIGHTNING); let ox = 0; let oy = proto.$height / 2; this.nCells = nCells; this.cx = J.newArr([nCells], 0, 'float'); this.cy = J.newArr([nCells], 0, 'float'); for (let i = 0; i < nCells; i++) { let c = cells[i]; this.cx[i] = (c % $K.Level.WIDTH + 0.5) * $K.DungeonTilemap.SIZE; this.cy[i] = (J.i(c / $K.Level.WIDTH) + 0.5) * $K.DungeonTilemap.SIZE; } this.arcsS = J.newArr([nCells - 1], null); this.arcsE = J.newArr([nCells - 1], null); for (let i = 0; i < nCells - 1; i++) { let arc = this.arcsS[i] = new $K.Image(proto); arc.x = this.cx[i] - arc.origin.x; arc.y = this.cy[i] - arc.origin.y; arc.origin.set(ox, oy); this.add(arc); arc = this.arcsE[i] = new $K.Image(proto); arc.origin.set(ox, oy); this.add(arc); } this.life = Lightning.DURATION; $K.Sample.INSTANCE.play($K.Assets.SND_LIGHTNING); }
+  update() { super.update(); if ((this.life -= $K.Game.elapsed) < 0) { this.killAndErase(); if (this.callback != null) { this.callback.call(); } } else { let alpha = this.life / Lightning.DURATION; for (let i = 0; i < this.nCells - 1; i++) { let sx = this.cx[i]; let sy = this.cy[i]; let ex = this.cx[i + 1]; let ey = this.cy[i + 1]; let x2 = (sx + ex) / 2 + $K.Random.Float(-4, +4); let y2 = (sy + ey) / 2 + $K.Random.Float(-4, +4); let dx = x2 - sx; let dy = y2 - sy; let arc = this.arcsS[i]; arc.am = alpha; arc.$angle = (J.rt.Math.atan2(dy, dx) * Lightning.A); arc.$scale.x = J.rt.Math.sqrt(dx * dx + dy * dy) / arc.$width; dx = ex - x2; dy = ey - y2; arc = this.arcsE[i]; arc.am = alpha; arc.$angle = (J.rt.Math.atan2(dy, dx) * Lightning.A); arc.$scale.x = J.rt.Math.sqrt(dx * dx + dy * dy) / arc.$width; arc.x = x2 - arc.origin.x; arc.y = y2 - arc.origin.x; } } }
   draw() { J.rt.GLES20.glBlendFunc(J.rt.GL10.GL_SRC_ALPHA, J.rt.GL10.GL_ONE); super.draw(); J.rt.GLES20.glBlendFunc(J.rt.GL10.GL_SRC_ALPHA, J.rt.GL10.GL_ONE_MINUS_SRC_ALPHA); }
 });
 
@@ -2958,9 +2958,9 @@ J.def('MagicMissile', 'com.watabou.pixeldungeon.effects.MagicMissile', () => cla
   static $fqn = 'com.watabou.pixeldungeon.effects.MagicMissile'; static $ifaces = [];
   static SPEED = 0;
   static $clinit() {  MagicMissile.SPEED = 200; }
-  static { Object.assign(this.prototype, { "callback": null, "sx": 0, "sy": 0, "time": 0 }); }
+  static { Object.assign(this.prototype, { "callback": null, "sx": 0, "sy": 0, "flight": 0 }); }
   reset$I_I_Callback(from, to, callback) { this.reset(from, to, MagicMissile.SPEED, callback); }
-  reset$I_I_F_Callback(from, to, velocity, callback) { this.callback = callback; this.revive(); let pf = $K.DungeonTilemap.tileCenterToWorld(from); let pt = $K.DungeonTilemap.tileCenterToWorld(to); this.x = pf.x; this.y = pf.y; this.$width = 0; this.$height = 0; let d = $K.PointF.diff(pt, pf); let speed = new $K.PointF(d).normalize().scale(velocity); this.sx = speed.x; this.sy = speed.y; this.time = d.length / velocity; }
+  reset$I_I_F_Callback(from, to, velocity, callback) { this.callback = callback; this.revive(); let pf = $K.DungeonTilemap.tileCenterToWorld(from); let pt = $K.DungeonTilemap.tileCenterToWorld(to); this.x = pf.x; this.y = pf.y; this.$width = 0; this.$height = 0; let d = $K.PointF.diff(pt, pf); let speed = new $K.PointF(d).normalize().scale(velocity); this.sx = speed.x; this.sy = speed.y; this.flight = d.length() / velocity; }
   size(size) { this.x -= size / 2; this.y -= size / 2; this.$width = this.$height = size; }
   static blueLight(group, from, to, callback) { let missile = (group.recycle(MagicMissile)); missile.reset(from, to, callback); missile.pour($K.MagicMissile_MagicParticle.FACTORY, 0.01); }
   static fire(group, from, to, callback) { let missile = (group.recycle(MagicMissile)); missile.reset(from, to, callback); missile.size(4); missile.pour($K.FlameParticle.FACTORY, 0.01); }
@@ -2974,7 +2974,7 @@ J.def('MagicMissile', 'com.watabou.pixeldungeon.effects.MagicMissile', () => cla
   static force(group, from, to, callback) { let missile = (group.recycle(MagicMissile)); missile.reset(from, to, callback); missile.size(0); missile.pour($K.MagicMissile_ForceParticle.FACTORY, 0.01); }
   static coldLight(group, from, to, callback) { let missile = (group.recycle(MagicMissile)); missile.reset(from, to, callback); missile.size(4); missile.pour($K.MagicMissile_ColdParticle.FACTORY, 0.01); }
   static shadow(group, from, to, callback) { let missile = (group.recycle(MagicMissile)); missile.reset(from, to, callback); missile.size(4); missile.pour($K.ShadowParticle.MISSILE, 0.01); }
-  update() { super.update(); if (this.on) { let d = $K.Game.elapsed; this.x += this.sx * d; this.y += this.sy * d; if ((this.time -= d) <= 0) { this.on = false; this.callback.call(); } } }
+  update() { super.update(); if (this.on) { let d = $K.Game.elapsed; this.x += this.sx * d; this.y += this.sy * d; if ((this.flight -= d) <= 0) { this.on = false; this.callback.call(); } } }
   reset(...a) { if (a.length === 4 && typeof a[0] === 'number' && typeof a[1] === 'number' && typeof a[2] === 'number' && (a[3] == null || J.is(a[3], $K.Callback))) return this.reset$I_I_F_Callback(...a); if (a.length === 3 && typeof a[0] === 'number' && typeof a[1] === 'number' && (a[2] == null || J.is(a[2], $K.Callback))) return this.reset$I_I_Callback(...a); return this.reset$I_I_Callback(...a); }
 });
 J.def('MagicMissile_MagicParticle', 'com.watabou.pixeldungeon.effects.MagicMissile.MagicParticle', () => class MagicParticle extends $K.PixelParticle {
@@ -3546,12 +3546,12 @@ J.def('WindParticle', 'com.watabou.pixeldungeon.effects.particles.WindParticle',
   static $clinit() {  WindParticle.FACTORY = (($o46) => new (class  extends $K.Emitter_Factory {
   emit(emitter, index, x, y) { (emitter.recycle(WindParticle)).reset(x, y); }
 })())(null); WindParticle.$angle = $K.Random.Float($K.PointF.PI2); WindParticle.$speed = new $K.PointF().polar(WindParticle.$angle, 5); }
-  static { Object.assign(this.prototype, { "$size": 0 }); }
+  static { Object.assign(this.prototype, { "windSize": 0 }); }
   constructor(...a) { const r = WindParticle.$pre0(...a); super(...r.sup); for (const [k, p] of r.chain) WindParticle.prototype['$ct' + k].call(this, ...p); }
   static $pre0() { return { sup: [], chain: [[0, []]] }; }
-  $ct0() { this.lifespan = $K.Random.Float(1, 2); this.$scale.set(this.$size = $K.Random.Float(3)); }
-  reset$F_F(x, y) { this.revive(); this.$left = this.lifespan; super.$speed.set(WindParticle.$speed); super.$speed.scale(this.$size); this.x = x - super.$speed.x * this.lifespan / 2; this.y = y - super.$speed.y * this.lifespan / 2; WindParticle.$angle += $K.Random.Float(-0.1, +0.1); WindParticle.$speed = new $K.PointF().polar(WindParticle.$angle, 5); this.am = 0; }
-  update() { super.update(); let p = this.$left / this.lifespan; this.am = ((p < 0.5 ? p : 1 - p)) * this.$size * 0.2; }
+  $ct0() { this.lifespan = $K.Random.Float(1, 2); this.$scale.set(this.windSize = $K.Random.Float(3)); }
+  reset$F_F(x, y) { this.revive(); this.$left = this.lifespan; this.$speed.set(WindParticle.$speed); this.$speed.scale(this.windSize); this.x = x - this.$speed.x * this.lifespan / 2; this.y = y - this.$speed.y * this.lifespan / 2; WindParticle.$angle += $K.Random.Float(-0.1, +0.1); WindParticle.$speed = new $K.PointF().polar(WindParticle.$angle, 5); this.am = 0; }
+  update() { super.update(); let p = this.$left / this.lifespan; this.am = ((p < 0.5 ? p : 1 - p)) * this.windSize * 0.2; }
   reset$F_F_I_F_F(...a) { return super.reset(...a); }
   reset(...a) { if (a.length === 5 && typeof a[0] === 'number' && typeof a[1] === 'number' && typeof a[2] === 'number' && typeof a[3] === 'number' && typeof a[4] === 'number') return this.reset$F_F_I_F_F(...a); if (a.length === 2 && typeof a[0] === 'number' && typeof a[1] === 'number') return this.reset$F_F(...a); return this.reset$F_F(...a); }
 });
@@ -4050,9 +4050,9 @@ J.def('Weightstone_WndBalance', 'com.watabou.pixeldungeon.items.Weightstone.WndB
   constructor(...a) { const r = WndBalance.$pre0(...a); super(...r.sup); for (const [k, p] of r.chain) WndBalance.prototype['$ct' + k].call(this, ...p); }
   static $pre0(weapon) { return { sup: [], chain: [[0, [weapon]]] }; }
   $ct0(weapon) { const $this = this; let titlebar = new $K.IconTitle(weapon); titlebar.setRect(0, 0, WndBalance.WIDTH, 0); this.add(titlebar); let tfMesage = $K.PixelScene.createMultiline($K.Utils.format(WndBalance.TXT_CHOICE, weapon.name()), 8); tfMesage.maxWidth = WndBalance.WIDTH - Math.imul(WndBalance.MARGIN, 2); tfMesage.measure(); tfMesage.x = WndBalance.MARGIN; tfMesage.y = titlebar.bottom() + WndBalance.MARGIN; this.add(tfMesage); let pos = tfMesage.y + tfMesage.height(); if (weapon.imbue !== $K.Weapon_Imbue.SPEED) { let btnSpeed = (($o53) => new (class  extends $K.RedButton {
-  onClick() { $o53.hide(); this.$outer.apply(weapon, true); }
+  onClick() { $o53.hide(); $o53.$outer.apply(weapon, true); }
 })(WndBalance.TXT_SPEED))(this); btnSpeed.setRect(WndBalance.MARGIN, pos + WndBalance.MARGIN, WndBalance.BUTTON_WIDTH, WndBalance.BUTTON_HEIGHT); this.add(btnSpeed); pos = btnSpeed.bottom(); } if (weapon.imbue !== $K.Weapon_Imbue.ACCURACY) { let btnAccuracy = (($o54) => new (class  extends $K.RedButton {
-  onClick() { $o54.hide(); this.$outer.apply(weapon, false); }
+  onClick() { $o54.hide(); $o54.$outer.apply(weapon, false); }
 })(WndBalance.TXT_ACCURACY))(this); btnAccuracy.setRect(WndBalance.MARGIN, pos + WndBalance.MARGIN, WndBalance.BUTTON_WIDTH, WndBalance.BUTTON_HEIGHT); this.add(btnAccuracy); pos = btnAccuracy.bottom(); } let btnCancel = (($o55) => new (class  extends $K.RedButton {
   onClick() { $o55.hide(); }
 })(WndBalance.TXT_CANCEL))(this); btnCancel.setRect(WndBalance.MARGIN, pos + WndBalance.MARGIN, WndBalance.BUTTON_WIDTH, WndBalance.BUTTON_HEIGHT); this.add(btnCancel); this.resize(WndBalance.WIDTH, J.i(btnCancel.bottom()) + WndBalance.MARGIN); }
@@ -4571,7 +4571,7 @@ J.def('Potion', 'com.watabou.pixeldungeon.items.potions.Potion', () => class Pot
   onSelect(index) { if (index === 0) { $o60.drink(hero); } }
 })(Potion.TXT_HARMFUL, Potion.TXT_R_U_SURE_DRINK, Potion.TXT_YES, Potion.TXT_NO))(this)); } else { this.drink(hero); } } else { super.execute$Hero_S(hero, action); } }
   doThrow(hero) { const $this = this; if (this.isKnown() && (J.is(this, $K.PotionOfExperience) || J.is(this, $K.PotionOfHealing) || J.is(this, $K.PotionOfLevitation) || J.is(this, $K.PotionOfMindVision) || J.is(this, $K.PotionOfStrength) || J.is(this, $K.PotionOfInvisibility) || J.is(this, $K.PotionOfMight))) { $K.GameScene.show((($o61) => new (class  extends $K.WndOptions {
-  onSelect(index) { if (index === 0) { Potion.doThrow(hero); } }
+  onSelect(index) { if (index === 0) { $K.Item.prototype.doThrow.call($o61, hero); } }
 })(Potion.TXT_BENEFICIAL, Potion.TXT_R_U_SURE_THROW, Potion.TXT_YES, Potion.TXT_NO))(this)); } else { super.doThrow(hero); } }
   drink(hero) { this.detach(hero.belongings.backpack); hero.spend(Potion.TIME_TO_DRINK); hero.busy(); this.onThrow(hero.$pos); $K.Sample.INSTANCE.play($K.Assets.SND_DRINK); hero.$sprite.operate(hero.$pos); }
   onThrow(cell) { if ($K.Dungeon.hero.$pos === cell) { this.apply($K.Dungeon.hero); } else { if ($K.Dungeon.$level.$map[cell] === $K.Terrain.WELL || $K.Level.pit[cell]) { super.onThrow(cell); } else { this.shatter(cell); } } }
@@ -5801,7 +5801,7 @@ J.def('MissileWeapon', 'com.watabou.pixeldungeon.items.weapon.missiles.MissileWe
   miss(cell) { super.onThrow(cell); }
   proc(attacker, defender, damage) { super.proc(attacker, defender, damage); let hero = attacker; if (hero.rangedWeapon == null && this.stackable) { if (this.$quantity === 1) { this.doUnequip(hero, false, false); } else { this.detach(null); } } }
   doEquip(hero) { const $this = this; $K.GameScene.show((($o70) => new (class  extends $K.WndOptions {
-  onSelect(index) { if (index === 0) { MissileWeapon.doEquip(hero); } }
+  onSelect(index) { if (index === 0) { $K.Weapon.prototype.doEquip.call($o70, hero); } }
 })(MissileWeapon.TXT_MISSILES, MissileWeapon.TXT_R_U_SURE, MissileWeapon.TXT_YES, MissileWeapon.TXT_NO))(this)); return false; }
   random() { return this; }
   isUpgradable() { return false; }
@@ -7416,13 +7416,13 @@ J.def('SurfaceScene_GrassPatch', 'com.watabou.pixeldungeon.scenes.SurfaceScene.G
   static WIDTH = 0;
   static HEIGHT = 0;
   static $clinit() {  GrassPatch.WIDTH = 16; GrassPatch.HEIGHT = 14; }
-  static { Object.assign(this.prototype, { "tx": 0, "ty": 0, "a": 0, "$angle": 0, "forward": false }); }
+  static { Object.assign(this.prototype, { "tx": 0, "ty": 0, "a": 0, "swayAngle": 0, "forward": false }); }
   a = $K.Random.Float(5);
   constructor(...a) { const r = GrassPatch.$pre0(...a); super(...r.sup); for (const [k, p] of r.chain) GrassPatch.prototype['$ct' + k].call(this, ...p); }
   static $pre0(tx, ty, forward) { return { sup: [$K.Assets.SURFACE], chain: [[0, [tx, ty, forward]]] }; }
   $ct0(tx, ty, forward) { this.frame(88 + Math.imul($K.Random.Int(4), GrassPatch.WIDTH), 60, GrassPatch.WIDTH, GrassPatch.HEIGHT); this.tx = tx; this.ty = ty; this.forward = forward; }
-  update() { super.update(); this.a += $K.Random.Float($K.Game.elapsed * 5); this.$angle = (2 + J.rt.Math.cos(this.a)) * ((this.forward ? +0.2 : -0.2)); this.$scale.y = J.rt.Math.cos(this.$angle); this.x = this.tx + J.rt.Math.tan(this.$angle) * this.$width; this.y = this.ty - this.$scale.y * this.$height; }
-  updateMatrix() { super.updateMatrix(); $K.Matrix.skewX(this.matrix, (this.$angle / $K.Matrix.G2RAD)); }
+  update() { super.update(); this.a += $K.Random.Float($K.Game.elapsed * 5); this.swayAngle = (2 + J.rt.Math.cos(this.a)) * ((this.forward ? +0.2 : -0.2)); this.$scale.y = J.rt.Math.cos(this.swayAngle); this.x = this.tx + J.rt.Math.tan(this.swayAngle) * this.$width; this.y = this.ty - this.$scale.y * this.$height; }
+  updateMatrix() { super.updateMatrix(); $K.Matrix.skewX(this.matrix, (this.swayAngle / $K.Matrix.G2RAD)); }
 });
 
 J.def('TitleScene', 'com.watabou.pixeldungeon.scenes.TitleScene', () => class TitleScene extends $K.PixelScene {
@@ -7970,7 +7970,7 @@ J.def('MissileSprite', 'com.watabou.pixeldungeon.sprites.MissileSprite', () => c
   static $pre0() { return { sup: [], chain: [[0, []]] }; }
   $ct0() { this.originToCenter(); }
   reset$I_I_Item_Callback(from, to, item, listener) { if (item == null) { this.reset(from, to, 0, null, listener); } else { this.reset(from, to, item.image(), item.glowing(), listener); } }
-  reset$I_I_I_ItemSprite_Glowing_Callback(from, to, image, glowing, listener) { this.revive(); this.view(image, glowing); this.callback = listener; this.point($K.DungeonTilemap.tileToWorld(from)); let dest = $K.DungeonTilemap.tileToWorld(to); let d = $K.PointF.diff(dest, this.point()); this.$speed.set(d).normalize().scale(MissileSprite.SPEED); if (image === 31 || image === 108 || image === 109 || image === 110) { this.angularSpeed = 0; this.$angle = 135 - (J.rt.Math.atan2(d.x, d.y) / 3.1415926 * 180); } else { this.angularSpeed = (image === 15 || image === 106 ? 1440 : 720); } let tweener = new $K.PosTweener(this, dest, d.length / MissileSprite.SPEED); tweener.listener = this; this.parent$.add(tweener); }
+  reset$I_I_I_ItemSprite_Glowing_Callback(from, to, image, glowing, listener) { this.revive(); this.view(image, glowing); this.callback = listener; this.point($K.DungeonTilemap.tileToWorld(from)); let dest = $K.DungeonTilemap.tileToWorld(to); let d = $K.PointF.diff(dest, this.point()); this.$speed.set(d).normalize().scale(MissileSprite.SPEED); if (image === 31 || image === 108 || image === 109 || image === 110) { this.angularSpeed = 0; this.$angle = 135 - (J.rt.Math.atan2(d.x, d.y) / 3.1415926 * 180); } else { this.angularSpeed = (image === 15 || image === 106 ? 1440 : 720); } let tweener = new $K.PosTweener(this, dest, d.length() / MissileSprite.SPEED); tweener.listener = this; this.parent$.add(tweener); }
   onComplete(tweener) { this.kill(); if (this.callback != null) { this.callback.call(); } }
   reset(...a) { if (a.length === 5 && typeof a[0] === 'number' && typeof a[1] === 'number' && typeof a[2] === 'number' && (a[3] == null || J.is(a[3], $K.ItemSprite_Glowing)) && (a[4] == null || J.is(a[4], $K.Callback))) return this.reset$I_I_I_ItemSprite_Glowing_Callback(...a); if (a.length === 4 && typeof a[0] === 'number' && typeof a[1] === 'number' && (a[2] == null || J.is(a[2], $K.Item)) && (a[3] == null || J.is(a[3], $K.Callback))) return this.reset$I_I_Item_Callback(...a); return this.reset$I_I_Item_Callback(...a); }
 });
@@ -9101,11 +9101,11 @@ J.def('WndCatalogus', 'com.watabou.pixeldungeon.windows.WndCatalogus', () => cla
   static $pre0() { return { sup: [], chain: [[0, []]] }; }
   $ct0() { const $this = this; if ($K.PixelDungeon.landscape()) { this.resize(WndCatalogus.WIDTH_L, WndCatalogus.HEIGHT_L); } else { this.resize(WndCatalogus.WIDTH_P, WndCatalogus.HEIGHT_P); } this.txtTitle = $K.PixelScene.createText(WndCatalogus.TXT_TITLE, 9); this.txtTitle.hardlight($K.Window.TITLE_COLOR); this.txtTitle.measure(); this.add(this.txtTitle); this.list = (($o129) => new (class  extends $K.ScrollPane {
   onClick(x, y) { let size = $o129.items.size(); for (let i = 0; i < size; i++) { if ($o129.items.get(i).onClick(x, y)) { break; } } }
-})(new $K.Component()))(this); this.add(this.list); this.list.setRect(0, this.txtTitle.height(), this.$width, this.$height - this.txtTitle.height()); let showPotions = WndCatalogus.showPotions; let tabs = [(($o130) => new (class  extends $K.WndTabbed_LabeledTab {
+})(new $K.Component()))(this); this.add(this.list); this.list.setRect(0, this.txtTitle.height(), this.$width, this.$height - this.txtTitle.height()); let showPotions = WndCatalogus.showPotions; let tabs = [(($o130) => J.inner(this, () => new (class  extends $K.WndTabbed_LabeledTab {
   select(value) { super.select(value); WndCatalogus.showPotions = value; $o130.updateList(); }
-})(WndCatalogus.TXT_POTIONS))(this), (($o131) => new (class  extends $K.WndTabbed_LabeledTab {
+})(WndCatalogus.TXT_POTIONS)))(this), (($o131) => J.inner(this, () => new (class  extends $K.WndTabbed_LabeledTab {
   select(value) { super.select(value); WndCatalogus.showPotions = !value; $o131.updateList(); }
-})(WndCatalogus.TXT_SCROLLS))(this)]; for (const tab of J.it(tabs)) { tab.setSize(WndCatalogus.TAB_WIDTH, this.tabHeight()); this.add(tab); } this.select((showPotions ? 0 : 1)); }
+})(WndCatalogus.TXT_SCROLLS)))(this)]; for (const tab of J.it(tabs)) { tab.setSize(WndCatalogus.TAB_WIDTH, this.tabHeight()); this.add(tab); } this.select((showPotions ? 0 : 1)); }
   updateList() { this.txtTitle.text($K.Utils.format(WndCatalogus.TXT_TITLE, (WndCatalogus.showPotions ? WndCatalogus.TXT_POTIONS : WndCatalogus.TXT_SCROLLS))); this.txtTitle.measure(); this.txtTitle.x = $K.PixelScene.align($K.PixelScene.uiCamera, (this.$width - this.txtTitle.width()) / 2); this.items.clear(); let content = this.list.content(); content.clear(); this.list.scrollTo(0, 0); let pos = 0; for (const itemClass of J.it((WndCatalogus.showPotions ? $K.Potion.getKnown() : $K.Scroll.getKnown()))) { let item = new $K.WndCatalogus_ListItem(itemClass); item.setRect(0, pos, this.$width, WndCatalogus.ITEM_HEIGHT); content.add(item); this.items.add(item); pos += item.height(); } for (const itemClass of J.it((WndCatalogus.showPotions ? $K.Potion.getUnknown() : $K.Scroll.getUnknown()))) { let item = new $K.WndCatalogus_ListItem(itemClass); item.setRect(0, pos, this.$width, WndCatalogus.ITEM_HEIGHT); content.add(item); this.items.add(item); pos += item.height(); } content.setSize(this.$width, pos); this.list.setSize(this.list.width(), this.list.height()); }
 });
 J.def('WndCatalogus_ListItem', 'com.watabou.pixeldungeon.windows.WndCatalogus.ListItem', () => class ListItem extends $K.Component {
@@ -9263,11 +9263,11 @@ J.def('WndHero', 'com.watabou.pixeldungeon.windows.WndHero', () => class WndHero
   static { Object.assign(this.prototype, { "stats": null, "$buffs": null, "icons": null, "film": null }); }
   constructor(...a) { const r = WndHero.$pre0(...a); super(...r.sup); for (const [k, p] of r.chain) WndHero.prototype['$ct' + k].call(this, ...p); }
   static $pre0() { return { sup: [], chain: [[0, []]] }; }
-  $ct0() { const $this = this; this.icons = $K.TextureCache.get($K.Assets.BUFFS_LARGE); this.film = new $K.TextureFilm(this.icons, 16, 16); this.stats = J.inner(this, () => new $K.WndHero_StatsTab()); this.add(this.stats); this.$buffs = J.inner(this, () => new $K.WndHero_BuffsTab()); this.add(this.$buffs); this.add((($o144) => new (class  extends $K.WndTabbed_LabeledTab {
+  $ct0() { const $this = this; this.icons = $K.TextureCache.get($K.Assets.BUFFS_LARGE); this.film = new $K.TextureFilm(this.icons, 16, 16); this.stats = J.inner(this, () => new $K.WndHero_StatsTab()); this.add(this.stats); this.$buffs = J.inner(this, () => new $K.WndHero_BuffsTab()); this.add(this.$buffs); this.add((($o144) => J.inner(this, () => new (class  extends $K.WndTabbed_LabeledTab {
   select(value) { super.select(value); $o144.stats.$visible = $o144.stats.active = this.selected; }
-})(WndHero.TXT_STATS))(this)); this.add((($o145) => new (class  extends $K.WndTabbed_LabeledTab {
+})(WndHero.TXT_STATS)))(this)); this.add((($o145) => J.inner(this, () => new (class  extends $K.WndTabbed_LabeledTab {
   select(value) { super.select(value); $o145.$buffs.$visible = $o145.$buffs.active = this.selected; }
-})(WndHero.TXT_BUFFS))(this)); for (const tab of J.it(this.tabs)) { tab.setSize(WndHero.TAB_WIDTH, this.tabHeight()); } this.resize(WndHero.WIDTH, J.i(J.rt.Math.max(this.stats.height(), this.$buffs.height()))); this.select(0); }
+})(WndHero.TXT_BUFFS)))(this)); for (const tab of J.it(this.tabs)) { tab.setSize(WndHero.TAB_WIDTH, this.tabHeight()); } this.resize(WndHero.WIDTH, J.i(J.rt.Math.max(this.stats.height(), this.$buffs.height()))); this.select(0); }
 });
 J.def('WndHero_StatsTab', 'com.watabou.pixeldungeon.windows.WndHero.StatsTab', () => class StatsTab extends $K.Group {
   static $fqn = 'com.watabou.pixeldungeon.windows.WndHero.StatsTab'; static $ifaces = [];
@@ -9281,9 +9281,9 @@ J.def('WndHero_StatsTab', 'com.watabou.pixeldungeon.windows.WndHero.StatsTab', (
   constructor(...a) { const r = StatsTab.$pre0(...a); super(...r.sup); for (const [k, p] of r.chain) StatsTab.prototype['$ct' + k].call(this, ...p); }
   static $pre0() { return { sup: [], chain: [[0, []]] }; }
   $ct0() { const $this = this; let hero = $K.Dungeon.hero; let title = $K.PixelScene.createText(J.S.toUpperCase($K.Utils.format(StatsTab.TXT_TITLE, hero.lvl, hero.className()), J.rt.Locale.ENGLISH), 9); title.hardlight($K.Window.TITLE_COLOR); title.measure(); this.add(title); let btnCatalogus = (($o146) => new (class  extends $K.RedButton {
-  onClick() { this.$outer.hide(); $K.GameScene.show(new $K.WndCatalogus()); }
+  onClick() { $o146.$outer.hide(); $K.GameScene.show(new $K.WndCatalogus()); }
 })(StatsTab.TXT_CATALOGUS))(this); btnCatalogus.setRect(0, title.y + title.height(), btnCatalogus.reqWidth() + 2, btnCatalogus.reqHeight() + 2); this.add(btnCatalogus); let btnJournal = (($o147) => new (class  extends $K.RedButton {
-  onClick() { this.$outer.hide(); $K.GameScene.show(new $K.WndJournal()); }
+  onClick() { $o147.$outer.hide(); $K.GameScene.show(new $K.WndJournal()); }
 })(StatsTab.TXT_JOURNAL))(this); btnJournal.setRect(btnCatalogus.right() + 1, btnCatalogus.top(), btnJournal.reqWidth() + 2, btnJournal.reqHeight() + 2); this.add(btnJournal); this.$pos = btnCatalogus.bottom() + StatsTab.GAP; this.statSlot($K.WndHero.TXT_STR, hero.STR()); this.statSlot($K.WndHero.TXT_HEALTH, ((J.cat(hero.HP, 'int') + "/") + J.cat(hero.HT, 'int'))); this.statSlot($K.WndHero.TXT_EXP, ((J.cat(hero.$exp, 'int') + "/") + J.cat(hero.maxExp(), 'int'))); this.$pos += StatsTab.GAP; this.statSlot($K.WndHero.TXT_GOLD, $K.Statistics.goldCollected); this.statSlot($K.WndHero.TXT_DEPTH, $K.Statistics.deepestFloor); this.$pos += StatsTab.GAP; }
   get $outer() { return this.$_outer !== undefined ? this.$_outer : J.takeOuter(); }
   statSlot$S_S(label, value) { let txt = $K.PixelScene.createText(label, 8); txt.y = this.$pos; this.add(txt); txt = $K.PixelScene.createText(value, 8); txt.measure(); txt.x = $K.PixelScene.align($K.WndHero.WIDTH * 0.65); txt.y = this.$pos; this.add(txt); this.$pos += StatsTab.GAP + txt.baseLine(); }
@@ -9679,7 +9679,7 @@ J.def('WndTabbed', 'com.watabou.pixeldungeon.windows.WndTabbed', () => class Wnd
   tabHeight() { return 25; }
   onClick(tab) { this.select(tab); }
   add$Gizmo(...a) { return super.add(...a); }
-  add(...a) { if (a.length === 1) return this.add$Gizmo(...a); if (a.length === 1 && (a[0] == null || J.is(a[0], $K.WndTabbed_Tab))) return this.add$WndTabbed_Tab(...a); return this.add$WndTabbed_Tab(...a); }
+  add(...a) { if (a.length === 1 && (a[0] == null || J.is(a[0], $K.WndTabbed_Tab))) return this.add$WndTabbed_Tab(...a); if (a.length === 1 && (a[0] == null || J.is(a[0], $K.Gizmo))) return this.add$Gizmo(...a); return this.add$Gizmo(...a); }
   select(...a) { if (a.length === 1 && typeof a[0] === 'number') return this.select$I(...a); if (a.length === 1 && (a[0] == null || J.is(a[0], $K.WndTabbed_Tab))) return this.select$WndTabbed_Tab(...a); return this.select$WndTabbed_Tab(...a); }
 });
 J.def('WndTabbed_Tab', 'com.watabou.pixeldungeon.windows.WndTabbed.Tab', () => class Tab extends $K.Button {
@@ -10087,7 +10087,7 @@ J.def('BitmapText_Font', 'com.watabou.noosa.BitmapText.Font', () => class Font e
   get$C(ch) { return super.get((this.autoUppercase ? J.rt.Character.toUpperCase(ch) : ch)); }
   static colorMarked(...a) { if (a.length === 4 && (a[0] == null || J.isRt(a[0], 'Bitmap')) && typeof a[1] === 'number' && typeof a[2] === 'number' && (a[3] == null || typeof a[3] === 'string')) return Font.colorMarked$Bitmap_I_I_S(...a); if (a.length === 3 && (a[0] == null || J.isRt(a[0], 'Bitmap')) && typeof a[1] === 'number' && (a[2] == null || typeof a[2] === 'string')) return Font.colorMarked$Bitmap_I_S(...a); return Font.colorMarked$Bitmap_I_S(...a); }
   get$Object(...a) { return super.get(...a); }
-  get(...a) { if (a.length === 1) return this.get$Object(...a); if (a.length === 1 && typeof a[0] === 'number') return this.get$C(...a); return this.get$C(...a); }
+  get(...a) { if (a.length === 1 && typeof a[0] === 'number') return this.get$C(...a); if (a.length === 1) return this.get$Object(...a); return this.get$Object(...a); }
 });
 
 J.def('BitmapTextMultiline', 'com.watabou.noosa.BitmapTextMultiline', () => class BitmapTextMultiline extends $K.BitmapText {

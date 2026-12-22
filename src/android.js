@@ -143,6 +143,7 @@ rt.LinearGradient = class LinearGradient extends Obj { constructor(x0, y0, x1, y
 rt.Shader = { TileMode: { CLAMP: 0, REPEAT: 1, MIRROR: 2 } }; rt.TileMode = rt.Shader.TileMode;
 const css = (c) => `rgba(${(c >>> 16) & 255},${(c >>> 8) & 255},${c & 255},${((c >>> 24) & 255) / 255})`;
 rt.Canvas.prototype.drawPaint = function (p) { const b = this.b, x = b.ctx; b.sync(); if (p.shader) { const s = p.shader, g = x.createLinearGradient(s.x0, s.y0, s.x1, s.y1); s.colors.forEach((c, i) => g.addColorStop(s.pos ? s.pos[i] : i / Math.max(1, s.colors.length - 1), css(c))); x.fillStyle = g; } else x.fillStyle = css(p.color | 0); x.clearRect(0, 0, b.width, b.height); x.fillRect(0, 0, b.width, b.height); b.data = null; };
+rt.Canvas.prototype.drawCircle = function (cx, cy, r, p) { const b = this.b, x = b.ctx; b.sync(); x.fillStyle = css(p.color | 0); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); b.data = null; };
 // android.opengl.Matrix (column-major 4×4)
 rt.Matrix = { multiplyMM(r, ro, a, ao, b, bo) { const t = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[ao + k * 4 + j] * b[bo + i * 4 + k]; t[i * 4 + j] = s; } for (let i = 0; i < 16; i++) r[ro + i] = t[i]; },
   setIdentityM(m, o) { for (let i = 0; i < 16; i++) m[o + i] = i % 5 === 0 ? 1 : 0; } };

@@ -33,7 +33,9 @@ class Obj {
   equals(o) { return this === o; }
   hashCode() { return J.hash(this); }
   getClass() { return this.constructor; }
-  static newInstance() { return new this(); }
+  /** by class, as when a save is read. An inner class can't be made without the object it belongs to: Java refuses, and the
+      game relies on that (a wand's charger or a ring's effect in a save is dropped, then made again by its item) */
+  static newInstance() { const o = J.inner(null, () => new this()); if ('$_outer' in o && !o.$_outer) throw new rt.InstantiationException(this.$fqn); return o; }
   static getName() { return this.$fqn || this.name; }
   static getSimpleName() { return (this.$fqn || this.name).split('.').pop(); }
   static isInstance(o) { return J.is(o, this); }

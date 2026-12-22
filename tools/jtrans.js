@@ -256,8 +256,12 @@ class Trans {
         // variants inherited with the plain name (the ancestor had only one): alias them
         for (const [sg, v] of g) if (v.owner !== C && (st || this.group(v.owner, name).size <= 1) && !(parentG.size > 1 && parentG.has(sg))) out.push(`${st ? 'static ' : ''}${this.jsMethod(name)}$${sg}(...a) { return super.${this.jsMethod(name)}(...a); }`);
         if (!st && parentG.size === g.size) continue;   // same set as the parent: its dispatcher still works
-        const vs = [...g].map(([sg, v]) => ({ sg, ps: v.m.params, spread: v.m.params.some(p => /\.\.\.$/.test(p.type)) }));
-        vs.sort((a, b) => b.ps.length - a.ps.length);
+        const vs = [...g].map(([sg, v]) => ({ sg, ps: v.m.params, owner: v.owner, spread: v.m.params.some(p => /\.\.\.$/.test(p.type)) }));
+        // more parameters first; then the more specific type first, as Java picks (a Tab before any Gizmo)
+        const cl = (v, p) => this.resolveType(v.owner || C, p.type);
+        const tighter = (x, y) => x.ps.length === y.ps.length && x.ps.some((p, k) => { const X = cl(x, p), Y = cl(y, y.ps[k]); return X && Y && X !== Y && this.isSub(X, Y); });
+        const loose = (v) => v.ps.filter(p => { const t = this.check(v.owner || C, p.type, 'x'); return !t || t === 'true'; }).length;
+        vs.sort((a, b) => b.ps.length - a.ps.length || (tighter(a, b) ? -1 : tighter(b, a) ? 1 : 0) || loose(a) - loose(b));
         const conds = vs.map(v => {
           const n = v.ps.length;
           const lenTest = v.spread ? `a.length >= ${n - 1}` : `a.length === ${n}`;
@@ -417,7 +421,7 @@ class Trans {
     if (n.childForFieldName('field').type === 'this') { // Outer.this
       const T = this.resolveType(this.C || this.lex[0].cls, obj.text); const L = this.lex.find(l => l.cls && T && (l.cls === T || this.isSub(l.cls, T))); return L ? L.ref : 'this';
     }
-    if (obj.type === 'super') return `super.${this.fname(f)}`;
+    if (obj.type === 'super') return `this.${this.fname(f)}`;   // fields live on the object itself, not on the parent class
     const t = this.staticTarget(obj);
     if (t) { if (t.rt) return `J.rt.${t.rt}.${f}`; const fl = this.findField(t.cls, f); if (fl) return `${this.ref(fl.owner.fqn)}.${this.fname(f)}`; const inner = this.cls.get(t.cls.fqn + '.' + f); if (inner) return `${this.ref(inner.fqn)}`; return `${this.ref(t.cls.fqn)}.${this.fname(f)}`; }
     if (f === 'length') return `${this.expr(obj)}.length`;
@@ -460,6 +464,12 @@ class Trans {
       const A = this.lex.find(L => L.anonSuper && L.anonSuper.rt); if (A) return `${A.ref}.${this.jsMethod(name)}(${args})`;
       this.warn(`unknown method ${name}() in ${this.C && this.C.fqn}`); return `this.${name}(${args})`;
     }
+    const qs = /^\s*(\w+)\s*\.\s*super\s*\.\s*\w+\s*\(/.exec(n.text);   // Outer.super.m(…): the parent class's method, on the outer object
+    if (qs) {
+      const L = this.lex.find(l => l.cls && l.cls.name === qs[1]), P = L && this.superOf(L.cls);
+      if (P) return `${this.ref(P.fqn)}.prototype.${this.jsMethod(name)}.call(${L.ref}${args ? ', ' + args : ''})`;
+      this.warn('Outer.super not resolved: ' + n.text.slice(0, 60));
+    }
     if (obj.type === 'super') {   // super.m(…): the exact overload, not the dispatcher (which would come back here)
       const C = this.lex[0].cls, P = C && this.superOf(C);
       if (P) { const g = this.group(P, name); if (g.size > 1) { const want = [...g].filter(([sg, v]) => v.m.params.length === argc); const pick = want.length === 1 ? want[0] : want.find(([sg, v]) => v.m.params.every((p, k) => { const t = this.typeOf(argsN.namedChildren[k]); return !t || this.compat(p.type, t); })) || want[0];
@@ -472,7 +482,10 @@ class Trans {
     if (t) { if (t.rt) return `J.rt.${t.rt}.${name}(${args})`; const ms = this.findMethods(t.cls, name); const owner = ms.length ? ms[0].owner : t.cls; return `${this.ref(owner.fqn)}.${this.jsMethod(name)}(${args})`; }
     const o = this.expr(obj), ot = this.typeOf(obj);
     // Java library calls that JavaScript spells differently
-    if (name === 'length' && argc === 0) return `${o}.length`;
+    if (name === 'length' && argc === 0) {   // text and arrays have .length; the game's own classes (PointF) have a length() method
+      const OT = ot && this.resolveType(this.C || this.lex[0].cls, ot.replace(/^\$class:/, ''));
+      return OT && this.findMethods(OT, 'length').length ? `${o}.length()` : `${o}.length`;
+    }
     if (name === 'getClass' && argc === 0) return `J.cls(${o})`;
     if (name === 'equals' && argc === 1) return `J.eq(${o}, ${args})`;
     if (name === 'hashCode' && argc === 0) return `J.hash(${o})`;
@@ -515,11 +528,15 @@ class Trans {
     }
     if (isIface) fake.interfaces = [T.fqn];
     const saveLex = this.lex, saveScopes = this.scopes;
-    const newLex = [{ cls: fake, ref: 'this', anonSuper: !T && RT.has(baseType(superName)) ? { rt: baseType(superName) } : null }, ...saveLex.map((l, i) => i === 0 ? { ...l, ref: this.isStatic ? l.ref : oref, locals: saveScopes.map(s => new Map(s)) } : l)];
+    const newLex = [{ cls: fake, ref: 'this', anonSuper: !T && RT.has(baseType(superName)) ? { rt: baseType(superName) } : null }, ...saveLex.map((l, i) => i === 0 ? { ...l, ref: this.isStatic ? l.ref : oref, locals: saveScopes.map(s => new Map(s)) }
+      : !this.isStatic && typeof l.ref === 'string' && /^this\b/.test(l.ref) ? { ...l, ref: l.ref.replace(/^this\b/, oref) } : l)]   // the classes around it are reached through the object that made it;
     const saveStatic = this.isStatic;
     const cls = this.classBody(body, fake, newLex, true, sup, ifs);
     this.lex = saveLex; this.scopes = saveScopes; this.isStatic = saveStatic;
     if (asLocal) return `((${oref}) => ${cls})(this)`;
+    // new Tab(…) { … }: when the parent is an inner class it still needs the object it belongs to
+    const O = T && !isIface && !T.static && T.outer && this.cls.get(T.outer), OL = O && saveLex.find(l => l.cls && (l.cls === O || this.isSub(l.cls, O)));
+    if (OL) return `((${oref}) => J.inner(${OL.ref}, () => new (${cls})(${args})))(${this.isStatic ? 'null' : saveLex[0].ref})`;
     return `((${oref}) => new (${cls})(${args}))(${this.isStatic ? 'null' : saveLex[0].ref})`;
   }
   assign(n) {
@@ -613,7 +630,7 @@ async function main() {
   const T = new Trans(cls); T.p = p;
   const parts = [`/* Optimum Dungeon: game code translated from Pixel Dungeon by Watabou (GPL-3). Generated by tools/jtrans.js: do not edit by hand. */\n'use strict';\n`];
   let n = 0;
-  for (const f of all) { if (skip(f)) continue; const src = fs.readFileSync(f, 'utf8');
+  for (const f of all) { if (skip(f)) continue; const src = require('./jindex.js').readJava(f);
     T.cur = { pkg: (src.match(/package\s+([\w.]+)\s*;/) || [])[1] || '' };
     try { parts.push(T.file(src, f)); n++; } catch (e) { console.error('FAILED', f, e.stack.split('\n').slice(0, 3).join(' | ')); } }
   fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, parts.join('\n'));
