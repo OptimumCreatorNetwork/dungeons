@@ -7,14 +7,20 @@ const $K = G.$K = {};
 const defs = new Map(), byFqn = new Map();
 
 /* ---------- classes: defined on first use, so the order of the file doesn't matter ---------- */
+// Classes are made on first use. Their static set-up ($clinit) waits until the whole chain being made (a class and the
+// parents it pulled in) exists, so set-up code that refers back to any of them finds the one and only copy.
+let depth = 0; const pending = [];
+const flush = () => { while (pending.length) { const C = pending.shift(); C.$clinit(); } };
 J.def = (key, fqn, make) => {
   defs.set(key, make);
   Object.defineProperty($K, key, { configurable: true, enumerable: true, get() {
-    const C = make(); C.$key = key; if (!C.$fqn) C.$fqn = fqn;
+    depth++; let C;
+    try { C = make(); } finally { depth--; }
+    C.$key = key; if (!C.$fqn) C.$fqn = fqn;
     Object.defineProperty($K, key, { value: C, writable: true, enumerable: true });
     byFqn.set(fqn, C);
-    // Java's class set-up: static values, once the class exists (so classes that refer to each other work)
-    if (Object.prototype.hasOwnProperty.call(C, '$clinit')) C.$clinit();
+    if (Object.prototype.hasOwnProperty.call(C, '$clinit')) pending.push(C);
+    if (depth === 0) flush();
     return C;
   } });
   byFqn.set(fqn, () => $K[key]);
@@ -78,7 +84,9 @@ J.ov = (a, sigs, checks) => {
 J.i = (x) => { if (x !== x) return 0; if (x >= 2147483647) return 2147483647; if (x <= -2147483648) return -2147483648; return x < 0 ? Math.ceil(x) : Math.floor(x); };
 J.l = (x) => x !== x ? 0 : Math.trunc(x);
 J.div = (a, b) => (Number.isInteger(a) && Number.isInteger(b)) ? J.i(a / b) : a / b;
-J.newArr = (dims, zero) => { const make = (d) => { const n = dims[d]; const a = new Array(n); if (d === dims.length - 1) a.fill(zero); else for (let i = 0; i < n; i++) a[i] = make(d + 1); return a; }; return make(0); };
+// numeric arrays are typed arrays, as in Java: int[] wraps round like Java's ints, and int[] can be told from byte[]
+const TYPED = { int: Int32Array, float: Float32Array, byte: Int8Array, short: Int16Array, long: Float64Array, double: Float64Array, char: Uint16Array };
+J.newArr = (dims, zero, kind) => { const make = (d) => { const n = dims[d]; if (d === dims.length - 1 && kind && TYPED[kind]) return new TYPED[kind](n); const a = new Array(n); if (d === dims.length - 1) a.fill(zero); else for (let i = 0; i < n; i++) a[i] = make(d + 1); return a; }; return make(0); };
 
 /* ---------- strings ---------- */
 J.cat = (v, t) => { if (v == null) return 'null'; if (typeof v === 'number') { if ((t === 'float' || t === 'double' || t === 'Float' || t === 'Double') && Number.isInteger(v)) return v + '.0'; if (t === 'char') return String.fromCharCode(v); return String(v); } if (typeof v === 'object' || typeof v === 'function') return v.toString(); return String(v); };
@@ -126,10 +134,15 @@ J.it = (x) => {
 const rt = J.rt = {};
 class Throwable extends Error { constructor(msg, cause) { super(msg == null ? '' : typeof msg === 'string' ? msg : String(msg)); this.cause = cause; this.$jtype = this.constructor.name; } getMessage() { return this.message || null; } printStackTrace() { console.error(this); } getCause() { return this.cause; } toString() { return this.constructor.name + (this.message ? ': ' + this.message : ''); } }
 rt.Throwable = Throwable;
+// JavaScript's own errors reach Java catch blocks too: give them Java's methods
+for (const [m, f] of Object.entries({ printStackTrace() { console.error(this.stack || this); }, getMessage() { return this.message || null; }, getCause() { return null; }, getLocalizedMessage() { return this.message || null; } }))
+  if (!Error.prototype[m]) Object.defineProperty(Error.prototype, m, { value: f, configurable: true, writable: true });
 const exTree = { Exception: 'Throwable', Error: 'Throwable', RuntimeException: 'Exception', IllegalArgumentException: 'RuntimeException', IllegalStateException: 'RuntimeException', NullPointerException: 'RuntimeException', IndexOutOfBoundsException: 'RuntimeException', ArrayIndexOutOfBoundsException: 'IndexOutOfBoundsException', ClassCastException: 'RuntimeException', UnsupportedOperationException: 'RuntimeException', ConcurrentModificationException: 'RuntimeException', NumberFormatException: 'IllegalArgumentException',
   IOException: 'Exception', FileNotFoundException: 'IOException', InstantiationException: 'Exception', IllegalAccessException: 'Exception', ClassNotFoundException: 'Exception', JSONException: 'Exception', NoSuchMethodException: 'Exception', InvocationTargetException: 'Exception' };
 for (const [n, p] of Object.entries(exTree)) { const P = () => rt[p]; rt[n] = { [n]: class extends (P() || Throwable) {} }[n]; }
 for (const [n, p] of Object.entries(exTree)) if (Object.getPrototypeOf(rt[n]) !== rt[p] && rt[p]) Object.setPrototypeOf(rt[n], rt[p]), Object.setPrototypeOf(rt[n].prototype, rt[p].prototype);
+// errors the game catches and carries on from: kept for the developer console (J.recent)
+J.recent = []; J.caught = (e) => { J.recent.push(e); if (J.recent.length > 30) J.recent.shift(); };
 J.isEx = (e, t) => {
   if (t === 'Throwable' || t === 'Exception' && !(e instanceof rt.Error)) return true;
   const C = rt[t]; if (C && e instanceof C) return true;
@@ -150,11 +163,12 @@ rt.Float = { MAX_VALUE: 3.4028235e38, MIN_VALUE: 1.4e-45, POSITIVE_INFINITY: Inf
 rt.Double = { ...rt.Float, MAX_VALUE: Number.MAX_VALUE, parseDouble: (s) => parseFloat(s) };
 rt.Boolean = { parseBoolean: (s) => String(s).toLowerCase() === 'true', valueOf: (v) => typeof v === 'string' ? v.toLowerCase() === 'true' : !!v, TRUE: true, FALSE: false, $rt: (o) => typeof o === 'boolean', toString: (v) => String(v) };
 rt.Character = { isDigit: (c) => /\d/.test(String.fromCharCode(c)), isLetter: (c) => /\p{L}/u.test(String.fromCharCode(c)), isLetterOrDigit: (c) => /[\p{L}\d]/u.test(String.fromCharCode(c)), isWhitespace: (c) => /\s/.test(String.fromCharCode(c)), isUpperCase: (c) => { const s = String.fromCharCode(c); return s !== s.toLowerCase(); }, toUpperCase: (c) => String.fromCharCode(c).toUpperCase().charCodeAt(0), toLowerCase: (c) => String.fromCharCode(c).toLowerCase().charCodeAt(0), $rt: (o) => typeof o === 'number', toString: (c) => String.fromCharCode(c) };
-rt.String = { format: (f, ...a) => { if (f && typeof f === 'object' && !(f instanceof String)) { f = a.shift(); } return format(f, ...a); }, valueOf: (v) => J.str(v), $rt: (o) => typeof o === 'string', join: (sep, list) => [...J.it(list)].join(sep) };
+rt.String = { format: (f, ...a) => { if (f && typeof f === 'object' && !(f instanceof String)) { f = a.shift(); } if (a.length === 1 && Array.isArray(a[0])) a = a[0]; return format(f, ...a); }, valueOf: (v) => J.str(v), $rt: (o) => typeof o === 'string', join: (sep, list) => [...J.it(list)].join(sep) };
 rt.Object = Obj; rt.Class = { forName: (n) => { const c = J.byName(n); if (!c) throw new rt.ClassNotFoundException(n); return c; }, $rt: (o) => typeof o === 'function' };
 rt.Enum = { valueOf: (C, n) => C.valueOf(n), $rt: (o) => o instanceof Enum };
 rt.System = { currentTimeMillis: () => Date.now(), nanoTime: () => Math.round(performance.now() * 1e6), arraycopy: (s, sp, d, dp, n) => { if (s === d && sp < dp) for (let i = n - 1; i >= 0; i--) d[dp + i] = s[sp + i]; else for (let i = 0; i < n; i++) d[dp + i] = s[sp + i]; }, out: { println: (x) => console.log(x), print: (x) => console.log(x) }, err: { println: (x) => console.error(x) }, gc: () => {}, exit: () => {}, getProperty: () => null };
-rt.Locale = { ENGLISH: 'en', US: 'en-US', getDefault: () => 'en' };
+class Locale { constructor(tag) { this.tag = tag; } toString() { return this.tag; } }
+rt.Locale = { ENGLISH: new Locale('en'), US: new Locale('en-US'), getDefault: () => rt.Locale.ENGLISH, $rt: (o) => o instanceof Locale };
 rt.Log = { d: (...a) => console.debug(...a), i: (...a) => console.info(...a), w: (...a) => console.warn(...a), e: (...a) => console.error(...a) };
 rt.Build = { VERSION: { SDK_INT: 19 } };
 rt.Runnable = class Runnable extends Obj {}; rt.Runnable.$isIface = true; rt.Comparable = class Comparable extends Obj {}; rt.Comparable.$isIface = true; rt.Cloneable = class extends Obj {}; rt.Cloneable.$isIface = true;
@@ -166,6 +180,10 @@ rt.StringBuilder = class StringBuilder extends Obj {
   deleteCharAt(i) { this.s = this.s.slice(0, i) + this.s.slice(i + 1); return this; } indexOf(x) { return this.s.indexOf(x); }
 };
 rt.StringBuffer = rt.StringBuilder;
+// Threads: the game only uses one, to build a level behind the loading screen; it runs straight away here
+rt.Thread = class Thread extends Obj { constructor(r) { super(); this.target = r || null; this.alive = false; }
+  start() { this.alive = true; try { if (this.target) this.target.run(); else this.run(); } finally { this.alive = false; } }
+  run() {} isAlive() { return this.alive; } join() {} interrupt() {} setPriority() {} setDaemon() {} static sleep() {} static currentThread() { return { getName: () => 'main', interrupt() {} }; } };
 rt.Date = class JDate extends Obj { constructor(t) { super(); this.t = t == null ? Date.now() : t; } getTime() { return this.t; } getHours() { return new Date(this.t).getHours(); } getMinutes() { return new Date(this.t).getMinutes(); } getDay() { return new Date(this.t).getDay(); } getDate() { return new Date(this.t).getDate(); } getMonth() { return new Date(this.t).getMonth(); } getYear() { return new Date(this.t).getFullYear() - 1900; } toString() { return new Date(this.t).toString(); } };
 
 /* ---------- collections ---------- */
@@ -272,7 +290,17 @@ rt.Arrays = {
   copyOf: (a, n) => { const r = Array.from(a).slice(0, n); while (r.length < n) r.push(typeof a[0] === 'number' ? 0 : typeof a[0] === 'boolean' ? false : null); return r; },
   copyOfRange: (a, x, y) => Array.from(a).slice(x, y), equals: (a, b) => a === b || (a && b && a.length === b.length && Array.from(a).every((x, i) => J.eq(x, b[i]))), toString: (a) => '[' + Array.from(a).map(J.str).join(', ') + ']', hashCode: (a) => Array.from(a).reduce((h, x) => Math.imul(31, h) + J.hash(x) | 0, 1),
 };
-rt.Pattern = { compile: (s, f) => ({ matcher: (t) => { const re = new RegExp(s, 'g'); let m; return { find: () => !!(m = re.exec(t)), group: (i) => m ? m[i || 0] : null, matches: () => new RegExp('^(?:' + s + ')$').test(t), start: () => m.index, end: () => m.index + m[0].length }; }, split: (t) => t.split(new RegExp(s)) }), CASE_INSENSITIVE: 2, quote: (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') };
+class Matcher extends Obj {
+  constructor(src, flags, t) { super(); this.src = src; this.flags = flags; this.t = String(t); this.reset(); }
+  reset(t) { if (t !== undefined) this.t = String(t); this.re = new RegExp(this.src, 'g' + this.flags); this.m = null; return this; }
+  find() { this.m = this.re.exec(this.t); if (this.m && this.m[0] === '') this.re.lastIndex++; return !!this.m; }
+  matches() { this.m = new RegExp('^(?:' + this.src + ')$', this.flags).exec(this.t); return !!this.m; }
+  lookingAt() { this.m = new RegExp('^(?:' + this.src + ')', this.flags).exec(this.t); return !!this.m; }
+  group(i) { return this.m ? (this.m[i || 0] ?? null) : null; } groupCount() { return this.m ? this.m.length - 1 : 0; }
+  start(i) { return this.m ? this.m.index : -1; } end() { return this.m ? this.m.index + this.m[0].length : -1; }
+  replaceAll(r) { return this.t.replace(new RegExp(this.src, 'g' + this.flags), String(r).replace(/\$(\d)/g, '$$$1')); } replaceFirst(r) { return this.t.replace(new RegExp(this.src, this.flags), String(r).replace(/\$(\d)/g, '$$$1')); }
+}
+rt.Pattern = { compile: (s, f) => ({ matcher: (t) => new Matcher(s, f & 2 ? 'i' : '', t), split: (t) => String(t).split(new RegExp(s)), pattern: () => s }), matches: (s, t) => new RegExp('^(?:' + s + ')$').test(t), CASE_INSENSITIVE: 2, quote: (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') };
 
 /* ---------- files (saves): the browser's storage, or memory when there is none ---------- */
 const mem = new Map();

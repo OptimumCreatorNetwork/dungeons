@@ -8,7 +8,7 @@ const INT_T = new Set(['int', 'long', 'short', 'byte', 'char', 'Integer', 'Long'
 const NUM_T = new Set([...INT_T, 'float', 'double', 'Float', 'Double']);
 const JS_RESERVED = new Set(['in', 'function', 'arguments', 'eval', 'var', 'let', 'yield', 'delete', 'typeof', 'export', 'with', 'await', 'debugger', 'arguments', 'undefined', 'NaN', 'Infinity', 'Object', 'Array', 'String', 'Number', 'Boolean', 'Map', 'Set', 'Symbol', 'Math', 'JSON', 'Date', 'Error', 'Promise', 'Image', 'Audio', 'Element', 'Node', 'Text', 'Window', 'document', 'window', 'name', 'length', 'prototype', 'caller', 'top', 'self', 'parent', 'event']);
 const RT = new Set(['Object', 'String', 'Math', 'Integer', 'Float', 'Double', 'Long', 'Boolean', 'Character', 'Short', 'Byte', 'System', 'StringBuilder', 'Exception', 'RuntimeException', 'IllegalArgumentException', 'IllegalStateException', 'IOException', 'FileNotFoundException', 'NullPointerException', 'InstantiationException', 'IllegalAccessException', 'ClassNotFoundException', 'Throwable', 'Error', 'Class', 'Enum', 'Iterable', 'Comparable', 'Runnable', 'Cloneable', 'Thread',
-  'ArrayList', 'List', 'LinkedList', 'HashSet', 'Set', 'HashMap', 'Map', 'Collection', 'Collections', 'Arrays', 'Iterator', 'Comparator', 'Locale', 'Date', 'Pattern', 'SparseArray', 'FloatMath', 'JSONObject', 'JSONArray', 'JSONTokener', 'JSONException', 'Log', 'GLES20', 'Build', 'RectF', 'Bitmap', 'Paint', 'Canvas', 'Typeface', 'Entry']);
+  'ArrayList', 'List', 'LinkedList', 'HashSet', 'Set', 'HashMap', 'Map', 'Collection', 'Collections', 'Arrays', 'Iterator', 'Comparator', 'Locale', 'Date', 'Pattern', 'SparseArray', 'FloatMath', 'JSONObject', 'JSONArray', 'JSONTokener', 'JSONException', 'Log', 'GLES20', 'Build', 'RectF', 'Bitmap', 'Paint', 'Canvas', 'Typeface', 'Entry', 'ByteBuffer', 'FloatBuffer', 'ShortBuffer', 'IntBuffer', 'ByteOrder', 'GLUtils', 'GL10', 'BitmapFactory', 'MotionEvent', 'KeyEvent', 'DisplayMetrics', 'View', 'ActivityInfo', 'Intent', 'Uri', 'Context', 'InputStream', 'OutputStream', 'Vibrator', 'SharedPreferences', 'Activity', 'BufferedReader', 'InputStreamReader', 'BufferedWriter', 'OutputStreamWriter', 'StringBuffer', 'NameNotFoundException', 'Matrix', 'LinearGradient', 'TileMode', 'Shader']);
 
 class Trans {
   constructor(classes) {
@@ -39,7 +39,7 @@ class Trans {
       if (H) { let cur = H; for (const r of rest) { cur = this.cls.get(cur.fqn + '.' + r); if (!cur) break; } if (cur) return cur; }
       return null;
     }
-    for (let o = C; o; o = o.outer && this.cls.get(o.outer)) {   // nested in this class or an enclosing one, or inherited nested classes
+    for (let o = C; o; o = o._outerObj || (o.outer && this.cls.get(o.outer))) {   // nested in this class or an enclosing one, or inherited nested classes
       for (let s = o; s; s = this.superOf(s)) { const x = this.cls.get(s.fqn + '.' + n); if (x) return x; }
     }
     for (const im of C.imports) { if (im.endsWith('.' + n) && this.cls.has(im)) return this.cls.get(im); if (im.endsWith('.*') && this.cls.has(im.slice(0, -1) + n)) return this.cls.get(im.slice(0, -1) + n); }
@@ -75,12 +75,15 @@ class Trans {
   groupStatic(C, name) { const sigs = new Map(); for (const m of C.methods) if (m.name === name && m.static) sigs.set(this.sig(C, m.params), { owner: C, m }); return sigs; }
   sig(C, params) { return params.map(p => this.sigType(C, p.type)).join('_') || 'v'; }
   sigType(C, t) { t = String(t).replace(/<.*>/g, ''); const arr = (t.match(/\[\]|\.\.\./g) || []).length; let b = t.replace(/\[\]|\.\.\./g, '');
-    if (['float', 'double', 'Float', 'Double'].includes(b)) b = 'F'; else if (INT_T.has(b)) b = 'I'; else if (b === 'boolean' || b === 'Boolean') b = 'Z'; else if (b === 'String') b = 'S'; else { const R = this.resolveType(C, b); b = R ? this.key(R.fqn) : b; }
+    if (['float', 'Float'].includes(b)) b = 'F'; else if (['double', 'Double'].includes(b)) b = 'D'; else if (b === 'byte' || b === 'Byte') b = 'B'; else if (b === 'short' || b === 'Short') b = 'Sh'; else if (b === 'char' || b === 'Character') b = 'C'; else if (b === 'long' || b === 'Long') b = 'J'; else if (INT_T.has(b)) b = 'I'; else if (b === 'boolean' || b === 'Boolean') b = 'Z'; else if (b === 'String') b = 'S'; else { const R = this.resolveType(C, b); b = R ? this.key(R.fqn) : b; }
     return b + 'A'.repeat(arr); }
   /** runtime check of one argument against a parameter type, for overload dispatch */
   check(C, t, a) {
-    t = String(t).replace(/<.*>/g, ''); if (/\[\]|\.\.\./.test(t)) return `J.isArr(${a})`;
-    if (NUM_T.has(t)) return `typeof ${a} === 'number'`; if (t === 'boolean' || t === 'Boolean') return `typeof ${a} === 'boolean'`; if (t === 'String') return `typeof ${a} === 'string'`;
+    t = String(t).replace(/<.*>/g, '');
+    const TA = { 'int[]': 'Int32Array', 'byte[]': 'Int8Array', 'short[]': 'Int16Array', 'float[]': 'Float32Array', 'double[]': 'Float64Array', 'long[]': 'Float64Array', 'char[]': 'Uint16Array' };
+    if (TA[t]) return `(${a} == null || ${a} instanceof ${TA[t]}${t === 'int[]' || t === 'float[]' ? ` || Array.isArray(${a})` : ''})`;
+    if (/\[\]|\.\.\./.test(t)) return `(${a} == null || J.isArr(${a}))`;
+    if (NUM_T.has(t)) return /^[A-Z]/.test(t) ? `(${a} == null || typeof ${a} === 'number')` : `typeof ${a} === 'number'`; if (t === 'boolean' || t === 'Boolean') return `typeof ${a} === 'boolean'`; if (t === 'String') return `(${a} == null || typeof ${a} === 'string')`;
     if (t === 'Class') return `(${a} == null || typeof ${a} === 'function')`; if (t === 'Object' || t.length === 1) return 'true';
     const R = this.resolveType(C, t); if (R) return `(${a} == null || J.is(${a}, ${this.ref(R.fqn)}))`;
     if (RT.has(t)) return `(${a} == null || J.isRt(${a}, '${t}'))`;
@@ -112,7 +115,7 @@ class Trans {
     const kind = node.type, bodyNode = anon ? node : node.childForFieldName('body');
     const save = { C: this.C, lex: this.lex, scopes: this.scopes };
     this.C = C; this.lex = lex; this.scopes = [];
-    const parts = [], statics = [], staticDecl = [], inst = [], ctors = [], methods = [];
+    const parts = [], statics = [], staticDecl = [], inst = [], ctors = [], methods = [], protoDefaults = [];
     let ext = superExpr || (C && C.super ? this.typeRef(C, C.super) : (kind === 'enum_declaration' ? 'J.Enum' : 'J.Obj'));
     const ifs = ifaceKeys || (C ? this.ifacesOf(C).map(i => `'${this.key(i.fqn)}'`) : []);
     const members = bodyNode.namedChildren;
@@ -121,7 +124,8 @@ class Trans {
       for (const m of members) { if (m.type === 'enum_constant') enumConsts.push(m); if (m.type === 'enum_body_declarations') members.push(...m.namedChildren); }
     }
     // inner (non-static) classes keep a link to the instance that made them
-    if (C && !C.static && C.outer && !anon) inst.push(`$outer = J.takeOuter();`);
+    // (the outer object is needed even while the parent constructor runs: a getter falls back to the one being made)
+    if (C && !C.static && C.outer && !anon) { inst.push(`$_outer = J.takeOuter();`); parts.push(`get $outer() { return this.$_outer !== undefined ? this.$_outer : J.takeOuter(); }`); }
     for (const m of members) {
       if (m.type === 'field_declaration' || m.type === 'constant_declaration') {
         const mods = (m.namedChildren.find(x => x.type === 'modifiers') || { text: '' }).text, st = /\bstatic\b/.test(mods) || (C && C.kind === 'interface'), ty = m.childForFieldName('type').text;
@@ -130,7 +134,10 @@ class Trans {
           const fty = ty + (dims ? dims.text : '');
           this.isStatic = st; const val = v ? this.expr(v.type === 'array_initializer' ? v : v, fty) : this.zero(fty);
           if (st) { staticDecl.push(`static ${this.fname(n)} = ${this.zero(fty)};`); if (v) statics.push(`${this.selfRefName(C, anon)}.${this.fname(n)} = ${val};`); }
-          else inst.push(`${this.fname(n)} = ${val};`);
+          // Java gives a field without a starting value its default once, before any constructor runs; a JavaScript class field
+          // would wipe what a parent constructor already set, so the default goes on the prototype instead
+          // (fields with a starting value also get Java's default on the prototype: a parent constructor may read them first)
+          else if (v) { inst.push(`${this.fname(n)} = ${val};`); protoDefaults.push(`${JSON.stringify(this.fname(n))}: ${this.zero(fty)}`); } else protoDefaults.push(`${JSON.stringify(this.fname(n))}: ${val}`);
         }
       } else if (m.type === 'block') { this.isStatic = false; inst.push(`$ib${inst.length} = (() => ${this.block(m, true)})();`); }
       else if (m.type === 'static_initializer') { this.isStatic = true; statics.push(this.block(m.namedChildren[0], true)); }
@@ -157,8 +164,9 @@ class Trans {
     const nm = C && !anon ? C.name : '';
     const meta = (C && !anon ? `\n  static $fqn = '${C.fqn}'; static $ifaces = [${ifs.join(', ')}];` : (ifs.length ? `\n  static $ifaces = [${ifs.join(', ')}];` : '')) + (kind === 'interface_declaration' ? ' static $isIface = true;' : '');
     const clinit = enumPart || statics.length ? `static $clinit() { ${enumPart} ${statics.join(' ')} }` : '';
+    const protoPart = protoDefaults.length ? `static { Object.assign(this.prototype, { ${protoDefaults.join(', ')} }); }` : '';
     // anonymous classes have no J.def: their statics are set straight away
-    const res = `${anon && clinit ? '(() => { const $A = ' : ''}class ${nm || (anon && clinit ? '$Anon' : '')} extends ${ext} {${meta}\n  ${[...staticDecl, clinit, ...inst, ctor, ...parts].filter(Boolean).join('\n  ')}\n}${anon && clinit ? '; $A.$clinit(); return $A; })()' : ''}`;
+    const res = `${anon && clinit ? '(() => { const $A = ' : ''}class ${nm || (anon && clinit ? '$Anon' : '')} extends ${ext} {${meta}\n  ${[...staticDecl, clinit, protoPart, ...inst, ctor, ...parts].filter(Boolean).join('\n  ')}\n}${anon && clinit ? '; $A.$clinit(); return $A; })()' : ''}`;
     Object.assign(this, save);
     return res;
   }
@@ -168,6 +176,7 @@ class Trans {
   typeRef(C, t) {
     const b = baseType(t); const R = this.resolveType(C, b);
     if (R) return `${this.ref(R.fqn)}`;
+    if (b.includes('.') && RT.has(b.split('.')[0])) return `J.rt.${b}`;
     if (RT.has(b) || RT.has(b.split('.').pop())) return `J.rt.${b.split('.').pop()}`;
     this.warn(`unknown type ${t} in ${C && C.fqn}`); return `J.rt.${b.split('.').pop()}`;
   }
@@ -184,6 +193,8 @@ class Trans {
       const body = c.childForFieldName('body'); const stmts = body.namedChildren;
       const first = stmts[0] && stmts[0].type === 'explicit_constructor_invocation' ? stmts[0] : null;
       this.scopes = [new Map(ps.map((p, k) => [this.paramName(p, true), this.paramType(p)]))]; this.isStatic = true;
+      // arguments for the parent constructor are worked out before the object exists: an inner class reaches its outer object directly
+      const saveLexPre = this.lex; this.lex = this.lex.map((L, li) => li > 0 && typeof L.ref === 'string' && L.ref.startsWith('this.$outer') ? { ...L, ref: L.ref.replace(/^this\.\$outer/, 'J.takeOuter()') } : L);
       let preBody;
       const plist = pn.map((n, k) => (spread && k === pn.length - 1 ? '...' : '') + n).join(', ');
       if (first && first.childForFieldName('constructor').type === 'this') {
@@ -193,13 +204,13 @@ class Trans {
         const a = first ? this.args(first.childForFieldName('arguments')) : '';
         preBody = `{ return { sup: [${a}], chain: [[${i}, [${pn.join(', ')}]]] }; }`;
       }
-      pre.push(`static $pre${i}(${plist}) ${preBody}`);
+      pre.push(`static $pre${i}(${plist}) ${preBody}`); this.lex = saveLexPre;
       this.isStatic = false; this.scopes = [new Map(ps.map(p => [this.paramName(p, true), this.paramType(p)]))];
       const rest = stmts.filter(s => s !== first);
       cts.push(`$ct${i}(${plist}) {${this.anyAnon(body) ? ' const $this = this;' : ''} ${rest.map(s => this.stmt(s)).join(' ')} }`);
     });
     const disp = list.length === 1 ? `const r = ${name}.$pre0(...a);` : `const r = ${name}['$pre' + J.ov(a, [${sigs.map(ps => '[' + ps.map(p => `'${p.type === 'spread_parameter' ? '...' : this.paramType(p)}'`).join(',') + ']').join(', ')}], (a) => [${sigs.map(ps => '(a) => ' + (ps.map((p, k) => this.check(C || this.C, p.type === 'spread_parameter' ? 'x...' : this.paramType(p), 'a[' + k + ']')).join(' && ') || 'true')).join(', ')}])](...a);`;
-    return `constructor(...a) { ${disp} super(...r.sup); for (const [k, p] of r.chain) this['$ct' + k](...p); }\n  ${pre.join('\n  ')}\n  ${cts.join('\n  ')}`;
+    return `constructor(...a) { ${disp} super(...r.sup); for (const [k, p] of r.chain) ${name}.prototype['$ct' + k].call(this, ...p); }\n  ${pre.join('\n  ')}\n  ${cts.join('\n  ')}`;
   }
   pickCtor(sigs, argsNode) { const n = argsNode.namedChildren.length; const c = sigs.map((s, i) => [s, i]).filter(([s]) => s.length === n); if (c.length === 1) return c[0][1];
     const ts = argsNode.namedChildren.map(a => this.typeOf(a)); for (const [s, i] of c) if (s.every((p, k) => !ts[k] || this.compat(this.paramType(p), ts[k]))) return i; return c.length ? c[0][1] : 0; }
@@ -314,7 +325,7 @@ class Trans {
             this.scopes.push(new Map([[nm, types[0]]])); const body = this.block(c.childForFieldName('body')); this.scopes.pop();
             const test = types.map(t => `J.isEx(${v}, '${t}')`).join(' || ');
             return `if (${test}) { const ${this.local(nm)} = ${v}; ${body} }`; });
-          s += ` catch (${v}) { ${branches.join(' else ')} else throw ${v}; }`;
+          s += ` catch (${v}) { J.caught(${v}); ${branches.join(' else ')} else throw ${v}; }`;
         }
         if (fin) s += ` finally ${this.block(fin.namedChildren[0])}`;
         return s;
@@ -377,7 +388,7 @@ class Trans {
         const ty = n.childForFieldName('type').text, dims = n.namedChildren.filter(x => x.type === 'dimensions_expr').map(d => this.expr(d.namedChildren[0])), init = n.childForFieldName('value');
         if (init) return this.expr(init);
         const extra = (n.namedChildren.filter(x => x.type === 'dimensions').map(d => d.text).join('').match(/\[\]/g) || []).length;
-        return `J.newArr([${dims.join(', ')}], ${extra ? 'null' : this.zero(ty)})`;
+        return `J.newArr([${dims.join(', ')}], ${extra ? 'null' : this.zero(ty)}${!extra && ['int', 'float', 'byte', 'short', 'long', 'double', 'char'].includes(ty) ? `, '${ty}'` : ''})`;
       }
       case 'array_initializer': return `[${n.namedChildren.filter(x => !/comment/.test(x.type)).map(x => this.expr(x)).join(', ')}]`;
       case 'assignment_expression': return this.assign(n);
@@ -399,6 +410,7 @@ class Trans {
   }
   /** a.b: a field of an object, a static field of a class, Outer.this, or array.length */
   fieldAccess(n) {
+    const fq = this.qualified(n); if (fq) return fq;
     const obj = n.childForFieldName('object'), f = n.childForFieldName('field').text;
     if (n.childForFieldName('field').type === 'this') { // Outer.this
       const T = this.resolveType(this.C || this.lex[0].cls, obj.text); const L = this.lex.find(l => l.cls && T && (l.cls === T || this.isSub(l.cls, T))); return L ? L.ref : 'this';
@@ -408,6 +420,13 @@ class Trans {
     if (t) { if (t.rt) return `J.rt.${t.rt}.${f}`; const fl = this.findField(t.cls, f); if (fl) return `${this.ref(fl.owner.fqn)}.${this.fname(f)}`; const inner = this.cls.get(t.cls.fqn + '.' + f); if (inner) return `${this.ref(inner.fqn)}`; return `${this.ref(t.cls.fqn)}.${this.fname(f)}`; }
     if (f === 'length') return `${this.expr(obj)}.length`;
     return `${this.expr(obj)}.${this.fname(f)}`;
+  }
+  /** android.os.Build.VERSION.SDK_INT → J.rt.Build.VERSION.SDK_INT; com.watabou….Poison → $K.Poison */
+  qualified(n) {
+    const t = n.text.replace(/\s+/g, '');
+    if (/^(android|java|javax|org)\./.test(t)) { const parts = t.split('.'), i = parts.findIndex(p => /^[A-Z]/.test(p)); if (i >= 0) return 'J.rt.' + parts.slice(i).join('.'); }
+    if (/^com\.watabou\./.test(t)) { const parts = t.split('.'); for (let i = parts.length; i > 2; i--) { const C = this.cls.get(parts.slice(0, i).join('.')); if (C) return this.ref(C.fqn) + (i < parts.length ? '.' + parts.slice(i).map(x => this.fname(x)).join('.') : ''); } }
+    return null;
   }
   /** is this expression a class name (for static access)? */
   staticTarget(obj) {
@@ -426,9 +445,14 @@ class Trans {
       for (const L of this.lex) {
         if (!L.cls) continue;
         const ms = this.findMethods(L.cls, name);
-        if (ms.length) { const st = ms.every(x => x.m.static); if (st) return `${this.ref(ms[0].owner.fqn)}.${this.jsMethod(name)}(${args})`; return `${L.ref}.${this.jsMethod(name)}(${args})`; }
-        if (L.anonSuper && L.anonSuper.rt) return `${L.ref}.${this.jsMethod(name)}(${args})`;
+        if (ms.length) {   // static or not is decided by the overloads that take this many arguments (Java allows both under one name)
+          const fit = ms.filter(x => x.m.params.length === argc || x.m.params.some(p => /\.\.\.$/.test(p.type))), use = fit.length ? fit : ms;
+          const st = use.every(x => x.m.static); if (st) return `${this.ref(use[0].owner.fqn)}.${this.jsMethod(name)}(${args})`;
+          if (this.isStatic && L === this.lex[0]) this.warn(`instance method ${name}() called from static code in ${this.C && this.C.fqn}`);
+          return `${L.ref}.${this.jsMethod(name)}(${args})`; }
       }
+      // a method of a Java library class the anonymous class extends (Thread.start(), …)
+      const A = this.lex.find(L => L.anonSuper && L.anonSuper.rt); if (A) return `${A.ref}.${this.jsMethod(name)}(${args})`;
       this.warn(`unknown method ${name}() in ${this.C && this.C.fqn}`); return `this.${name}(${args})`;
     }
     if (obj.type === 'super') {   // super.m(…): the exact overload, not the dispatcher (which would come back here)
@@ -437,6 +461,8 @@ class Trans {
         if (pick) return `super.${this.jsMethod(name)}$${pick[0]}(${args})`; } }
       return `super.${this.jsMethod(name)}(${args})`;
     }
+    const fq = (obj.type === 'field_access' || obj.type === 'scoped_identifier') && /^(android|java|javax|org|com\.watabou)\./.test(obj.text) ? this.qualified(obj) : null;
+    if (fq) return `${fq}.${this.jsMethod(name)}(${args})`;
     const t = this.staticTarget(obj);
     if (t) { if (t.rt) return `J.rt.${t.rt}.${name}(${args})`; const ms = this.findMethods(t.cls, name); const owner = ms.length ? ms[0].owner : t.cls; return `${this.ref(owner.fqn)}.${this.jsMethod(name)}(${args})`; }
     const o = this.expr(obj), ot = this.typeOf(obj);
@@ -453,6 +479,11 @@ class Trans {
     return `${o}.${this.jsMethod(name)}(${args})`;
   }
   newObj(n) {
+    const outerE = n.namedChildren[0] && n.namedChildren[0] !== n.childForFieldName('type') && !['type_identifier', 'scoped_type_identifier', 'generic_type', 'argument_list', 'class_body', 'type_arguments'].includes(n.namedChildren[0].type) ? n.namedChildren[0] : null;
+    if (outerE) {   // outer.new Inner(…): an inner class made by a given object
+      const ot = this.typeOf(outerE), O = ot && this.resolveType(this.C || this.lex[0].cls, ot.replace(/^\$class:/, '')); const I = O && this.cls.get(O.fqn + '.' + n.childForFieldName('type').text);
+      if (I) return `J.inner(${this.expr(outerE)}, () => new ${this.ref(I.fqn)}(${this.args(n.childForFieldName('arguments'))}))`;
+    }
     const tyN = n.childForFieldName('type'), ty = tyN.text, argsN = n.childForFieldName('arguments'), args = this.args(argsN), body = n.namedChildren.find(x => x.type === 'class_body');
     const C = this.C || this.lex[0].cls;
     if (body) return this.anonClass(body, ty, args);
@@ -472,7 +503,7 @@ class Trans {
     const sup = T ? (isIface ? 'J.Obj' : `${this.ref(T.fqn)}`) : (RT.has(baseType(superName)) ? `J.rt.${baseType(superName)}` : 'J.Obj');
     const ifs = T && isIface ? [`'${this.key(T.fqn)}'`] : [];
     // the anonymous class's own members (and its parent's), then the surrounding code
-    const fake = { fqn: C.fqn + '$' + d, name: '', kind: 'class', super: T ? T.fqn : null, interfaces: T && isIface ? [T.fqn] : [], fields: {}, methods: [], ctors: [], imports: C.imports, pkg: C.pkg, outer: C.fqn, static: true, _sup: T && !isIface ? T : null };
+    const fake = { _outerObj: C, fqn: C.fqn + '$' + d, name: '', kind: 'class', super: T ? T.fqn : null, interfaces: T && isIface ? [T.fqn] : [], fields: {}, methods: [], ctors: [], imports: C.imports, pkg: C.pkg, outer: C.fqn, static: true, _sup: T && !isIface ? T : null };
     for (const m of body.namedChildren) {
       if (m.type === 'field_declaration') for (const dd of m.namedChildren.filter(x => x.type === 'variable_declarator')) fake.fields[dd.childForFieldName('name').text] = { type: m.childForFieldName('type').text, static: false };
       if (m.type === 'method_declaration') fake.methods.push({ name: m.childForFieldName('name').text, params: m.childForFieldName('parameters').namedChildren.filter(x => x.type === 'formal_parameter').map(x => ({ type: x.childForFieldName('type').text })), static: false });
@@ -503,6 +534,7 @@ class Trans {
     if (op === '/' && lt && rt && INT_T.has(lt) && INT_T.has(rt)) return `J.i(${lc} / ${rc})`;
     if (op === '/' && (!lt || !rt) && !(lt && !INT_T.has(lt)) && !(rt && !INT_T.has(rt))) { this.unknownDiv = (this.unknownDiv || 0) + 1; this.warn(`division with unknown types: ${n.text.slice(0, 80)} in ${this.C && this.C.fqn} (${lt}/${rt})`); return `J.div(${lc}, ${rc})`; }
     if (op === '+' && (lt === 'String' || rt === 'String')) return `(${lt === 'String' ? lc : `J.cat(${lc}, '${lt}')`} + ${rt === 'String' ? rc : `J.cat(${rc}, '${rt}')`})`;
+    if ((op === '==' || op === '!=') && (l.type === 'null_literal' || r.type === 'null_literal')) return `${lc} ${op} ${rc}`;   // null or undefined
     if (op === '==' || op === '!=') return `${lc} ${op}= ${rc}`;
     if (op === '*' && lt && rt && INT_T.has(lt) && INT_T.has(rt) && (lt === 'int' && rt === 'int')) return `Math.imul(${lc}, ${rc})`;
     return `${lc} ${op} ${rc}`;
@@ -532,8 +564,10 @@ class Trans {
       case 'array_access': { const t = this.typeOf(n.childForFieldName('array')); return t ? t.replace(/\[\]$/, '') : null; }
       case 'method_invocation': {
         const obj = n.childForFieldName('object'), name = n.childForFieldName('name').text;
-        if (['size', 'length', 'indexOf', 'ordinal', 'nextInt', 'compareTo', 'hashCode', 'Int', 'IntRange', 'NormalIntRange', 'round', 'getInt'].includes(name) && !(obj && obj.text === 'Math' && name !== 'round')) return name === 'round' ? 'int' : 'int';
+        if (['size', 'length', 'indexOf', 'ordinal', 'nextInt', 'compareTo', 'hashCode', 'Int', 'IntRange', 'NormalIntRange', 'round', 'getInt', 'getWidth', 'getHeight', 'getPixel'].includes(name) && !(obj && obj.text === 'Math' && name !== 'round')) return name === 'round' ? 'int' : 'int';
         if (obj && obj.text === 'Math') return ['abs', 'max', 'min'].includes(name) ? (n.childForFieldName('arguments').namedChildren.every(a => INT_T.has(this.typeOf(a) || '')) ? 'int' : 'float') : 'double';
+        if (obj && obj.text === 'Character' && ['toUpperCase', 'toLowerCase', 'forDigit'].includes(name)) return 'char';
+        if (name === 'charAt') return 'char';
         if (name === 'toString' || name === 'format' || name === 'substring' || name === 'name' || name === 'toUpperCase' || name === 'toLowerCase') return 'String';
         let C = null;
         if (!obj) { for (const L of this.lex) if (L.cls) { const ms = this.findMethods(L.cls, name); if (ms.length) return this.qualify(ms[0].owner, ms[0].m.ret); } return null; }
@@ -568,7 +602,8 @@ class Trans {
 async function main() {
   const out = process.argv[2] || path.join(__dirname, '..', 'build', 'game.js');
   const roots = [path.join(__dirname, '..', 'original', 'pixel-dungeon', 'src'), path.join(__dirname, '..', 'original', 'PD-classes')];
-  const skip = (f) => /\/(glwrap|gltextures|glscripts|input)\//.test(f) || /noosa\/(Game|audio\/\w+|BitmapCache|NoosaScript|TextureFilm|Font)\.java$/.test(f) && !/TextureFilm/.test(f) || /utils\/(BitmapFilm|BitmapCache)\.java$/.test(f) || /pixeldungeon\/(PixelDungeon|Preferences)\.java$/.test(f);
+  // written by hand for the browser (src/game.js, src/audio.js); everything else is translated
+  const skip = (f) => /noosa\/(Game\.java|audio\/)/.test(f);
   const p = await parser(); const all = files(...roots); const cls = index(p, all);
   const T = new Trans(cls); T.p = p;
   const parts = [`/* Optimum Dungeon: game code translated from Pixel Dungeon by Watabou (GPL-3). Generated by tools/jtrans.js: do not edit by hand. */\n'use strict';\n`];
