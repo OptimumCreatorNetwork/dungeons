@@ -307,14 +307,14 @@ class Trans {
       case 'labeled_statement': return `${n.namedChildren[0].text}: ${this.stmt(n.namedChildren[1])}`;
       case 'synchronized_statement': return this.block(n.childForFieldName('body'));
       case 'switch_expression': {
-        const subj = n.childForFieldName('condition'), st = this.typeOf(subj.namedChildren[0] || subj), E = st && this.resolveType(this.C, st);
+        const subj = n.childForFieldName('condition'), st = this.typeOf(subj.namedChildren[0] || subj), E = st && this.resolveType(this.C, st); const saveSt = this.st; this.st = st;
         const groups = n.childForFieldName('body').namedChildren.filter(x => x.type === 'switch_block_statement_group');
         this.scopes.push(new Map());
         const body = groups.map(g => {
           const labels = g.namedChildren.filter(x => x.type === 'switch_label'), stmts = g.namedChildren.filter(x => x.type !== 'switch_label');
           return labels.map(l => l.namedChildren.length ? `case ${this.caseLabel(l.namedChildren[0], E)}:` : 'default:').join(' ') + ' ' + stmts.map(s => this.stmt(s)).join(' ');
         }).join(' ');
-        this.scopes.pop();
+        this.scopes.pop(); this.st = saveSt;
         return `switch ${this.expr(subj)} { ${body} }`;
       }
       case 'try_statement': case 'try_with_resources_statement': {
@@ -339,7 +339,9 @@ class Trans {
   sub(n) { return n.type === 'block' ? this.block(n) : `{ ${this.stmt(n)} }`; }
   caseLabel(l, E) {
     if (l.type === 'identifier' && E && E.kind === 'enum') return `${this.ref(E.fqn)}.${l.text}`;
-    if (l.type === 'identifier' && !this.lookupLocal(l.text)) { // an enum constant in another enum
+    // a plain number switch (or a name this class can already see) keeps its own constant
+    const known = () => { for (const L of this.lex) if (L.cls && this.findField(L.cls, l.text)) return true; return false; };
+    if (l.type === 'identifier' && !this.lookupLocal(l.text) && !(this.st && INT_T.has(this.st)) && !known()) { // an enum constant in another enum
       for (const C of this.cls.values()) if (C.kind === 'enum' && this.enumHas(C, l.text)) return `${this.ref(C.fqn)}.${l.text}`;
     }
     return this.expr(l);
@@ -355,8 +357,8 @@ class Trans {
     for (let i = this.scopes.length - 1; i >= 0; i--) if (this.scopes[i].has(n)) return { code: this.local(n), type: this.scopes[i].get(n) };
     // members of each enclosing class, then that class's surrounding locals
     for (const L of this.lex) {
-      const cls = L.cls; if (cls) { const f = this.findField(cls, n); if (f) { const ty = this.qualify(f.owner, f.f.type); return f.f.static ? { code: `${this.ref(f.owner.fqn)}.${this.fname(n)}`, type: ty } : { code: `${L.ref}.${this.fname(n)}`, type: ty }; } }
       if (L.locals) for (let i = L.locals.length - 1; i >= 0; i--) if (L.locals[i].has(n)) return { code: this.local(n), type: L.locals[i].get(n) };
+      const cls = L.cls; if (cls) { const f = this.findField(cls, n); if (f) { const ty = this.qualify(f.owner, f.f.type); return f.f.static ? { code: `${this.ref(f.owner.fqn)}.${this.fname(n)}`, type: ty } : { code: `${L.ref}.${this.fname(n)}`, type: ty }; } }
     }
     const T = this.resolveType(this.C || this.lex[this.lex.length - 1].cls, n);
     if (T) return { code: `${this.ref(T.fqn)}`, type: '$class:' + T.fqn, cls: T };
