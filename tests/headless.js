@@ -14,6 +14,6 @@ for (let y = 0; y < $K.Level.HEIGHT; y++) { let r = ''; for (let x = 0; x < W; x
 console.log(`floor ${D.depth}: ${lv.constructor.name}, ${lv.mobs.size()} monsters, ${heaps.size()} item piles, ${Date.now() - t0} ms`);
 console.log(rows.join('\n'));
 const h = D.hero;
-console.log('hero:', h.className(), 'HP', h.HP + '/' + h.HT, 'STR', h.$STR, '| weapon:', h.belongings.weapon && h.belongings.weapon.name(), '| armour:', h.belongings.armor && h.belongings.armor.name(), '| bag:', [...h.belongings.backpack.items].map(i => i.name()).join(', '));
+console.log('hero:', h.className(), 'HP', h.HP + '/' + h.HT, 'STR', h.$STR, '| weapon:', h.belongings.$weapon && h.belongings.$weapon.name(), '| armour:', h.belongings.$armor && h.belongings.$armor.name(), '| bag:', [...h.belongings.backpack.items].map(i => i.name()).join(', '));
 console.log('monsters:', [...lv.mobs].map(m => m.$name + ' (' + m.HP + ' HP)').join(', '));
 console.log('items:', [...Array(heaps.size()).keys()].map(i => heaps.valueAt(i).peek().name()).join(', '));

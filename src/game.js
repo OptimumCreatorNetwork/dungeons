@@ -14,7 +14,7 @@ class Prefs extends J.Obj {
 }
 
 J.def('Game', 'com.watabou.noosa.Game', () => class Game extends J.Obj {
-  static instance = null; static $width = 0; static $height = 0; static density = 1; static version = '0.1';
+  static instance = null; static $width = 0; static $height = 0; static density = 1; static version = '0.2.0';
   static timeScale = 1; static elapsed = 0; static MODE_PRIVATE = 0; static VIBRATOR_SERVICE = 'vibrator';
   $scene = null; requestedScene = null; requestedReset = true; sceneClass = null; now = 0; $step = 0;
   motionEvents = new rt.ArrayList(); keysEvents = new rt.ArrayList();

@@ -11,7 +11,8 @@ and released under the GNU General Public License version 3. The original source
 unchanged, in `original/`.
 
 The logo and banner lettering are drawn from the Anton typeface by Vernon Adams (SIL Open Font
-License 1.1); the font itself is not included.
+License 1.1); the font itself is not included. Text in the game uses Barlow Semi Condensed by The
+Barlow Project Authors (SIL Open Font License 1.1, see `art/fonts/OFL.txt`).
 
 Optimum Dungeon is released under the same licence: GPL-3.0 (see `LICENSE`). You may copy, change
 and share it under those terms. It comes with no warranty.
@@ -46,6 +47,34 @@ To play locally, serve the folder (for example `python3 -m http.server`) and ope
 | `build/game.js` | The translated game (generated: change the translator or `mods/`, not this file) |
 | `tests/` | Headless checks |
 
+## Gift actions
+
+On a LIVE, viewers' gifts can do things in the game: give or take health, freeze the hero for five seconds, make the hero
+drop their weapon, take off their armour, or send them running to the next floor. Open **Gift actions** from the game menu
+(or press G) to choose which gift does what, by name or by coins, and to try each one.
+
+- **From Optimum Creator Studio:** switch on "Use gifts from Optimum Creator Studio". The game listens to its gift alerts
+  on the same computer (`ws://127.0.0.1:7477/api/ws?w=giftAlerts`). Gifts below the minimum coins set in Creator Studio's
+  Gift Alerts don't arrive. When the game is embedded in a page on another address, that page's iframe needs
+  `allow="loopback-network; local-network-access"`, or the game can be opened in its own tab.
+- **From anything else:** `OptimumDungeon.gift({ name, coins, count, by })` or `OptimumDungeon.action('heal', { by, count })`,
+  or a message from the page around the game: `{ type: 'optimum-dungeon', action: 'heal', by: 'Jade', count: 1 }`.
+- **Adding an action:** add an entry to `ACTIONS` in `src/gifts.js`; it appears in the panel by itself.
+
+## New in Optimum Dungeon
+
+| Where | Monster | What it does |
+|---|---|---|
+| Sewers | Bog toad | Its tongue reaches two tiles |
+| Prison | Jailer | Can chain you to the spot |
+| Caves | Crystal beetle | Hitting it from beside it hurts you too |
+| City | Clockwork bomber | Blows up when beaten |
+| Demon halls | Void stalker | Appears beside you from a distance, can blind |
+| Any floor, rarely | Treasure goblin | Runs away, drops gold if caught |
+
+Weapons: rapier, twin blades, scythe (hits everything beside you), storm hammer (can stun).
+Items: frost bomb, throwing net, bandage. The monsters and items are drawn by `tools/art/content.py`.
+
 ## Controls
 
 Tap or click to move, attack and pick things up, as in the original. On a keyboard:
@@ -57,15 +86,16 @@ Tap or click to move, attack and pick things up, as in the original. On a keyboa
 | Enter | Act on your own tile (pick up, take the stairs) |
 | I or B | Backpack |
 | R | Search |
+| M | Small map on or off |
+| G | Gift actions |
+| Mouse wheel | Zoom |
 | F | Glow effects on or off |
 | Escape | Back / close a window |
 
 ## Status
 
-Stage 1: the whole game runs in the browser: title, hero select, floors, fighting, items, windows,
-saving and continuing. An automatic test run goes from floor 1 to floor 5 without errors.
+The whole game plays in the browser, from floor 1 to the end. `node tests/playthrough.js warrior 1` plays every floor
+automatically (all four heroes, every item and monster, saving and loading, random gifts) and reports any error;
+`node tests/gifts.js` checks the gift actions through a stand-in for Creator Studio. Both need Playwright and Chrome.
 
-The modern look so far: an Optimum Dungeon logo and banners, the interface recoloured in Optimum
-colours (violet stone, pink buttons and titles), a glow pass around torches, fire and magic, a
-vignette and colour grade, and keyboard controls. Next: lighting in the dungeon, sharper text,
-a new layout for wide and tall screens, and then the stream features (viewers affecting the game).
+The look: Optimum Dungeon logo and colours, lighting, glow, sharp text at any size, and layouts for wide and tall screens.

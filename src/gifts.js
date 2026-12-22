@@ -43,7 +43,7 @@ const ACTIONS = {
     run() { const h = hero(), w = h.belongings.$weapon; if (!w) return false; if (!takeOff(w, false)) return false;
       const heap = level().drop(w, h.$pos); if (heap.$sprite) heap.$sprite.drop(); float('dropped ' + w.name()); play('SND_MISS'); } },
   removeArmour: { name: 'Remove armour', icon: '🛡️', what: 'Your armour comes off and goes in your backpack.', say: 'took your armour off',
-    run() { const h = hero(), a = h.belongings.armor; if (!a) return false; if (!takeOff(a, true)) return false; float('no armour!'); play('SND_ITEM'); } },
+    run() { const h = hero(), a = h.belongings.$armor; if (!a) return false; if (!takeOff(a, true)) return false; float('no armour!'); play('SND_ITEM'); } },
   nextFloor: { name: 'Run to the next floor', icon: '🏃', what: 'You run for the stairs and go down. Boss floors have to be beaten first.', say: 'sent you running to the next floor',
     run() { const L = level(), T = $K.Terrain; if (L.exit <= 0 || !$K.Level.passable[L.exit] && L.$map[L.exit] !== T.EXIT && L.$map[L.exit] !== T.UNLOCKED_EXIT || L.$map[L.exit] === T.LOCKED_EXIT || $K.Dungeon.depth >= 25) return false;
       closeWindows(); L.mapped.fill(true); hero().interrupt(); hold.run = { level: L, start: now(), next: 0 }; float('run!', true); } },
@@ -106,6 +106,17 @@ function gift(g) {
 }
 
 /* ---------- Optimum Creator Studio on this computer ---------- */
+// Browsers now ask before a website may talk to an app on the computer, and don't even ask when the game sits inside
+// another site's page. So after a few tries, say so and offer the game in a tab of its own.
+let misses = 0;
+async function help() {
+  const el = panel && panel.querySelector('.why'); if (!el) return;
+  if (!cfg.studio || misses < 3) { el.replaceChildren(); return; }
+  let denied = false; try { denied = (await navigator.permissions.query({ name: 'loopback-network' })).state === 'denied'; } catch {}
+  el.replaceChildren(denied ? 'Your browser is blocking the connection. ' : 'Can\'t find Creator Studio yet. Check that it\'s open on this computer. ');
+  if (G.top !== G) el.append('Inside a web page the browser may not allow it, so try ', Object.assign(document.createElement('a'), { href: location.href, target: '_blank', rel: 'noopener', textContent: 'opening the game in its own tab' }), '.');
+  else if (denied) el.append('Click the icon beside the address, open the site\'s settings, and allow access to apps on this device.');
+}
 let ws = null, wsState = 'off', port = 7477, retry = 0; const streaks = new Map();
 function setState(s) { wsState = s; const el = panel && panel.querySelector('.st'); if (el) { el.className = 'st ' + s; el.textContent = { off: 'Off', trying: 'Looking for Creator Studio…', on: 'Connected to Creator Studio' }[s]; } }
 function connect() {
@@ -113,14 +124,14 @@ function connect() {
   if (!cfg.studio) return setState('off');
   if (wsState !== 'on') setState('trying');
   let w; try { w = ws = new WebSocket(`ws://127.0.0.1:${port}/api/ws?w=giftAlerts`); } catch { retry = setTimeout(connect, 5000); return; }
-  w.onopen = () => { if (ws === w) setState('on'); };
+  w.onopen = () => { if (ws === w) { misses = 0; setState('on'); help(); } };
   w.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.kind !== 'gift' || !m.gift) return; const g = m.gift;
     // a run of the same gift arrives as a growing count: only what's new counts
     const key = g.key || (g.user && g.user.username) + '|' + g.name, last = streaks.get(key), total = Math.max(1, +g.count || 1);
     const fresh = last && Date.now() - last.t < 15000 && total >= last.n && !last.end ? total - last.n : last && last.end && Date.now() - last.t < 3000 && total === last.n ? 0 : total;
     streaks.set(key, { n: total, t: Date.now(), end: !!g.end }); if (streaks.size > 500) streaks.delete(streaks.keys().next().value);
     if (fresh > 0) gift({ name: g.name, coins: g.coins, count: fresh, by: g.user && (g.user.nickname || g.user.username), image: g.image }); };
-  w.onclose = () => { if (ws !== w) return; ws = null; const was = wsState === 'on'; setState(cfg.studio ? 'trying' : 'off'); if (!was) port = port >= 7480 ? 7477 : port + 1; if (cfg.studio) retry = setTimeout(connect, was ? 1000 : 2500); };
+  w.onclose = () => { if (ws !== w) return; misses = wsState === 'on' ? 0 : misses + 1; help(); ws = null; const was = wsState === 'on'; setState(cfg.studio ? 'trying' : 'off'); if (!was) port = port >= 7480 ? 7477 : port + 1; if (cfg.studio) retry = setTimeout(connect, was ? 1000 : 2500); };
 }
 
 /* ---------- the banner ---------- */
@@ -135,7 +146,7 @@ const css = `
 .od-p select,.od-p input[type=text],.od-p input[type=number]{box-sizing:border-box;width:100%;min-width:0;padding:8px 9px;border:1px solid #4b3f8f;border-radius:8px;background:#0b0622;color:#fff;font:inherit}
 .od-p .when{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:6px}
 .od-p button{padding:8px 13px;border:0;border-radius:8px;background:#35297a;color:#fff;font:inherit;font-weight:600;cursor:pointer}.od-p button:hover{background:#4637a0}.od-p button.go{background:#c9116b}.od-p button.go:hover{background:#ec1f85}.od-p :is(button,input,select):focus-visible{outline:2px solid #5fd0ff;outline-offset:1px}
-.od-p .foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:16px}.od-p .st{display:inline-block;margin:0 0 6px 27px;font-size:13px;color:#a49ccc}.od-p .st.on{color:#53fc88}.od-p .st.trying{color:#ffd34a}
+.od-p .foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:16px}.od-p .st{display:inline-block;margin:0 0 6px 27px;font-size:13px;color:#a49ccc}.od-p .why{margin:0 0 6px 27px;font-size:13px;color:#ffd34a}.od-p .why:empty{display:none}.od-p a{color:#5fd0ff}.od-p .st.on{color:#53fc88}.od-p .st.trying{color:#ffd34a}
 @media(max-width:620px){.od-p .row{grid-template-columns:22px minmax(0,1fr) auto auto}.od-p .when{grid-column:2/5;grid-row:2}}
 @media(prefers-reduced-motion:reduce){.od-b{transition:none}}`;
 const st = document.createElement('style'); st.textContent = css; document.head.append(st);
@@ -173,13 +184,13 @@ function open() {
   const msg = el('p'), note = (t) => { msg.textContent = t; };
   const check = (key, title, small, then) => el('label', {}, el('input', { type: 'checkbox', checked: cfg[key], onchange() { cfg[key] = this.checked; save(); then && then(); } }), el('span', {}, title, el('small', { textContent: small })));
   const box = el('div', {}, el('h2', { textContent: 'Gift actions' }), el('p', { textContent: 'Choose what your viewers\' gifts do in the game.' }),
-    check('studio', 'Use gifts from Optimum Creator Studio', 'Creator Studio must be open on this computer and connected to your LIVE. Your browser may ask to allow access to apps on this device: choose Allow.', () => { port = 7477; connect(); }), el('span', { className: 'st' }),
+    check('studio', 'Use gifts from Optimum Creator Studio', 'Creator Studio must be open on this computer and connected to your LIVE. Your browser may ask to allow access to apps on this device: choose Allow.', () => { port = 7477; misses = 0; connect(); help(); }), el('span', { className: 'st' }), el('div', { className: 'why' }),
     check('banner', 'Show who sent it', 'A short message on the game each time a gift does something.'), check('canKill', 'Gifts can finish you off', 'When this is off, “Decrease health” always leaves you with at least 1 health.'),
     rows, msg, el('datalist', { id: 'od-gifts' }),
     el('div', { className: 'foot' }, el('span', {}, el('button', { textContent: '+ Add another', onclick() { cfg.rules.push({ on: true, action: 'heal', gift: '', coins: 0 }); save(); draw(); } })), el('button', { className: 'go', textContent: 'Done', onclick: () => close() })));
   panel = el('div', { className: 'od-p', onpointerdown(e) { if (e.target === panel) close(); } }, box); panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Gift actions');
   for (const ev of ['keydown', 'keyup']) panel.addEventListener(ev, (e) => { if (e.key === 'Escape' && ev === 'keydown') close(); e.stopPropagation(); });
-  document.body.append(panel); draw(); fillNames(); setState(wsState); box.querySelector('input').focus();
+  document.body.append(panel); draw(); fillNames(); setState(wsState); help(); box.querySelector('input').focus();
 }
 function close() { if (panel) { panel.remove(); panel = null; try { document.getElementById('game').focus(); } catch {} } }
 

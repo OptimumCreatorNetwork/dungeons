@@ -62,7 +62,7 @@ public class AboutScene extends PixelScene {
 		BitmapTextMultiline text2 = createMultiline( TXT_OPTIMUM, 8 );
 		text2.maxWidth = Math.min( Camera.main.width, 120 );
 		text2.measure();
-		BitmapTextMultiline link2 = createMultiline( LNK_OPTIMUM, 8 );
+		BitmapTextMultiline link2 = createMultiline( LNK_OPTIMUM, 6 );
 		link2.maxWidth = Math.min( Camera.main.width, 140 );
 		link2.measure();
 		link2.hardlight( Window.TITLE_COLOR );
