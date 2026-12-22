@@ -324,7 +324,7 @@ class Trans {
           const v = '$e'; const branches = cs.map(c => { const p = c.namedChildren.find(x => x.type === 'catch_formal_parameter'); const nm = p.childForFieldName('name').text; const types = p.namedChildren.find(x => x.type === 'catch_type').namedChildren.map(t => t.text);
             this.scopes.push(new Map([[nm, types[0]]])); const body = this.block(c.childForFieldName('body')); this.scopes.pop();
             const test = types.map(t => `J.isEx(${v}, '${t}')`).join(' || ');
-            return `if (${test}) { const ${this.local(nm)} = ${v}; ${body} }`; });
+            return `if (${test}) { let ${this.local(nm)} = ${v}; ${body} }`; });
           s += ` catch (${v}) { J.caught(${v}); ${branches.join(' else ')} else throw ${v}; }`;
         }
         if (fin) s += ` finally ${this.block(fin.namedChildren[0])}`;
@@ -443,6 +443,9 @@ class Trans {
   call(n) {
     const obj = n.childForFieldName('object'), name = n.childForFieldName('name').text, argsN = n.childForFieldName('arguments'), args = this.args(argsN);
     const argc = argsN.namedChildren.filter(x => !/comment/.test(x.type)).length;
+    // list.remove(boxedValue) removes that value in Java, not the item at that position
+    if (obj && name === 'remove' && argc === 1) { const at = this.typeOf(argsN.namedChildren.filter(x => !/comment/.test(x.type))[0]); const ot = (this.typeOf(obj) || '').replace(/\s/g, '');
+      if (['Integer', 'Short', 'Byte', 'Long', 'Character', 'Float', 'Double'].includes(at) && /^(ArrayList|List|LinkedList|Collection|Vector)(<|$)/.test(ot)) return `${this.expr(obj)}.remove$o(${args})`; }
     if (!obj) {   // unqualified: a method of this class or an enclosing one
       for (const L of this.lex) {
         if (!L.cls) continue;

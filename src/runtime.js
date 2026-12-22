@@ -176,7 +176,7 @@ rt.Iterable = class Iterable extends Obj {}; rt.Iterable.$isIface = true; rt.Com
 rt.StringBuilder = class StringBuilder extends Obj {
   constructor(s) { super(); this.s = typeof s === 'string' ? s : ''; }
   append(x) { this.s += typeof x === 'string' ? x : J.str(x); return this; } insert(i, x) { this.s = this.s.slice(0, i) + J.str(x) + this.s.slice(i); return this; }
-  length() { return this.s.length; } setLength(n) { this.s = this.s.slice(0, n).padEnd(n, '\0'); } charAt(i) { return this.s.charCodeAt(i); } toString() { return this.s; } reverse() { this.s = [...this.s].reverse().join(''); return this; }
+  get length() { return this.s.length; } setLength(n) { this.s = this.s.slice(0, n).padEnd(n, '\0'); } charAt(i) { return this.s.charCodeAt(i); } toString() { return this.s; } reverse() { this.s = [...this.s].reverse().join(''); return this; }
   deleteCharAt(i) { this.s = this.s.slice(0, i) + this.s.slice(i + 1); return this; } indexOf(x) { return this.s.indexOf(x); }
 };
 rt.StringBuffer = rt.StringBuilder;
@@ -292,7 +292,9 @@ rt.Arrays = {
 };
 class Matcher extends Obj {
   constructor(src, flags, t) { super(); this.src = src; this.flags = flags; this.t = String(t); this.reset(); }
-  reset(t) { if (t !== undefined) this.t = String(t); this.re = new RegExp(this.src, 'g' + this.flags); this.m = null; return this; }
+  reset(t) { if (t !== undefined) this.t = String(t); this.re = new RegExp(this.src, 'g' + this.flags); this.m = null; this.app = 0; return this; }
+  appendReplacement(sb, r) { const s = String(r).replace(/\\(.)/g, '$1').replace(/\$(\d)/g, (x, d) => this.m[+d] ?? ''); sb.append(this.t.slice(this.app, this.m.index) + s); this.app = this.end(); return this; }
+  appendTail(sb) { sb.append(this.t.slice(this.app)); return sb; }
   find() { this.m = this.re.exec(this.t); if (this.m && this.m[0] === '') this.re.lastIndex++; return !!this.m; }
   matches() { this.m = new RegExp('^(?:' + this.src + ')$', this.flags).exec(this.t); return !!this.m; }
   lookingAt() { this.m = new RegExp('^(?:' + this.src + ')', this.flags).exec(this.t); return !!this.m; }
@@ -330,13 +332,13 @@ class JSONObject extends Obj {
   getBoolean(k) { return !!this.get(k); } optBoolean(k, d) { return this.has(k) ? !!this.o[k] : !!d; } getString(k) { return String(this.get(k)); } optString(k, d) { return this.has(k) ? String(this.o[k]) : (d === undefined ? '' : d); }
   getJSONObject(k) { return new JSONObject(this.get(k).o || this.o[k]); } getJSONArray(k) { const v = this.o[k]; if (!Array.isArray(v)) throw new rt.JSONException('Not an array: ' + k); return new JSONArray(v); } optJSONArray(k) { return Array.isArray(this.o[k]) ? new JSONArray(this.o[k]) : null; } optJSONObject(k) { const v = this.o[k]; return v && typeof v === 'object' && !Array.isArray(v) ? new JSONObject(v) : null; }
   keys() { const ks = Object.keys(this.o); let i = 0; return { hasNext: () => i < ks.length, next: () => ks[i++], [Symbol.iterator]: function* () { yield* ks; } }; }
-  length() { return Object.keys(this.o).length; } remove(k) { const v = this.o[k]; delete this.o[k]; return v; }
+  get length() { return Object.keys(this.o).length; } remove(k) { const v = this.o[k]; delete this.o[k]; return v; }
   toString() { return JSON.stringify(this.o); }
 }
 class JSONArray extends Obj {
   constructor(x) { super(); this.a = typeof x === 'string' ? JSON.parse(x) : Array.isArray(x) ? x : []; }
   put(...a) { if (a.length === 2) this.a[a[0]] = a[1] instanceof JSONObject ? a[1].o : a[1]; else this.a.push(a[0] instanceof JSONObject ? a[0].o : a[0] instanceof JSONArray ? a[0].a : a[0]); return this; }
-  length() { return this.a.length; } get(i) { const v = this.a[i]; return Array.isArray(v) ? new JSONArray(v) : v && typeof v === 'object' ? new JSONObject(v) : v; } opt(i) { return this.get(i); }
+  get length() { return this.a.length; } get(i) { const v = this.a[i]; return Array.isArray(v) ? new JSONArray(v) : v && typeof v === 'object' ? new JSONObject(v) : v; } opt(i) { return this.get(i); }
   getInt(i) { return J.i(+this.a[i]); } getLong(i) { return +this.a[i]; } getDouble(i) { return +this.a[i]; } optDouble(i) { return +this.a[i]; } getBoolean(i) { return !!this.a[i]; } optBoolean(i) { return !!this.a[i]; } getString(i) { return String(this.a[i]); } optString(i) { return this.a[i] == null ? '' : String(this.a[i]); }
   getJSONObject(i) { return new JSONObject(this.a[i]); } optJSONObject(i) { return this.a[i] && typeof this.a[i] === 'object' ? new JSONObject(this.a[i]) : null; }
   toString() { return JSON.stringify(this.a); }
