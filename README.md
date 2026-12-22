@@ -28,6 +28,8 @@ browsers, which is where the new look comes from.
     node tools/assets.js # lists the pictures and sounds (build/assets.json)
     python3 tools/art/logo.py && python3 tools/art/ui.py   # redraws Optimum Dungeon's own artwork
 
+To make the playable build and its zip for the Optimum Games plugin: `npm run dist`.
+
 To play locally, serve the folder (for example `python3 -m http.server`) and open `index.html`.
 
 | Folder | What it holds |

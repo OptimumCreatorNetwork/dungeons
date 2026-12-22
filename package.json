@@ -6,7 +6,9 @@
   "private": true,
   "scripts": {
     "translate": "node tools/jtrans.js build/game.js",
-    "test": "node tests/headless.js"
+    "test": "node tests/headless.js",
+    "assets": "node tools/assets.js",
+    "dist": "node tools/dist.js"
   },
   "devDependencies": {
     "tree-sitter-wasms": "^0.1.12",
