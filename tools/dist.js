@@ -20,6 +20,8 @@ for (const f of fs.readdirSync(path.join(ROOT, 'original', 'pixel-dungeon', 'ass
 for (const f of fs.readdirSync(path.join(ROOT, 'art'))) if (/\.(png|mp3|ogg|jpg)$/i.test(f)) copy(path.join(ROOT, 'art', f), path.join(DIST, 'art', f));
 copy(path.join(ROOT, 'LICENSE'), path.join(DIST, 'LICENSE'));
 
+for (const f of fs.readdirSync(path.join(ROOT, 'art', 'fonts'))) copy(path.join(ROOT, 'art', 'fonts', f), path.join(DIST, 'art', 'fonts', f));
+
 let commit = 'unknown', branch = 'port';
 try { commit = execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim(); branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd: ROOT }).toString().trim(); } catch {}
 fs.writeFileSync(path.join(DIST, 'SOURCE.txt'), [
@@ -33,6 +35,7 @@ fs.writeFileSync(path.join(DIST, 'SOURCE.txt'), [
   `  (branch ${branch}, commit ${commit})`,
   '',
   'Original game: https://github.com/watabou/pixel-dungeon',
+  'Text in Barlow Semi Condensed by The Barlow Project Authors (SIL Open Font License 1.1, art/fonts/OFL.txt).',
   'Logo lettering drawn from the Anton typeface by Vernon Adams (SIL Open Font License 1.1).',
   '',
 ].join('\n'));

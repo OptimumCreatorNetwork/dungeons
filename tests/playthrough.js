@@ -24,7 +24,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   setInterval(() => { if (Date.now() - beat > 15000) cdp.send('Debugger.pause'); }, 5000).unref();
   mark('bot added');
   const res = await p.evaluate((o) => window.runBot(o), { cls, turns: +turns, from: +from, to: +to, verbose: !!process.env.VERBOSE, draw: +(process.env.DRAW || 0) });
-  console.log(`${cls} seed ${seed}: reached floor ${res.depth}; floors ${res.floors}; items used ${res.items}; monsters met ${res.mobs.length}; windows ${res.windows.length}`);
+  console.log(`${cls} seed ${seed}: reached floor ${res.depth}; floors ${res.floors}; items used ${res.items}; monsters met ${res.mobs.length}; windows ${res.windows.length}; bosses ${res.bosses}`);
   console.log(res.errors.length ? `${res.errors.length} different errors:\n` + res.errors.map(e => `[floor ${e.depth}, x${e.n}] ${e.what}\n   ${e.stack}`).join('\n') : 'no errors');
   await b.close(); srv.close(); process.exit(res.errors.length ? 1 : 0);
 })();

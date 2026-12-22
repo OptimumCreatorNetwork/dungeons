@@ -92,7 +92,8 @@ J.def('Game', 'com.watabou.noosa.Game', () => class Game extends J.Obj {
     // game is embedded in a frame (as on the Optimum Games pages): so take focus ourselves
     const takeFocus = () => { try { if (document.activeElement !== c) c.focus({ preventScroll: true }); G.focus(); } catch {} };
     takeFocus(); addEventListener('load', takeFocus);
-    c.addEventListener('pointerdown', (e) => { e.preventDefault(); takeFocus(); c.setPointerCapture(e.pointerId); const first = down.size === 0; down.set(e.pointerId, pos(e)); this.motionEvents.add(new ME(first ? ME.ACTION_DOWN : ME.ACTION_POINTER_DOWN, ptrs(), idx(e.pointerId))); });
+    c.addEventListener('pointerdown', (e) => { e.preventDefault(); takeFocus(); if (G.ODHeld && G.ODHeld()) return;   // frozen or running because of a gift
+      c.setPointerCapture(e.pointerId); const first = down.size === 0; down.set(e.pointerId, pos(e)); this.motionEvents.add(new ME(first ? ME.ACTION_DOWN : ME.ACTION_POINTER_DOWN, ptrs(), idx(e.pointerId))); });
     c.addEventListener('pointermove', (e) => { if (!down.has(e.pointerId)) { this.hover = pos(e); return; } down.set(e.pointerId, pos(e)); this.motionEvents.add(new ME(ME.ACTION_MOVE, ptrs(), 0)); });
     const up = (e) => { if (!down.has(e.pointerId)) return; down.set(e.pointerId, pos(e)); const last = down.size === 1, i = idx(e.pointerId), p = ptrs(); this.motionEvents.add(new ME(last ? ME.ACTION_UP : ME.ACTION_POINTER_UP, p, i)); down.delete(e.pointerId); };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
@@ -100,7 +101,7 @@ J.def('Game', 'com.watabou.noosa.Game', () => class Game extends J.Obj {
     // mouse wheel: zoom, like pinching on a phone
     c.addEventListener('wheel', (e) => { e.preventDefault(); G.onWheel && G.onWheel(e.deltaY); }, { passive: false });
     const KE = rt.KeyEvent, keyCode = (e) => e.key === 'Escape' || e.key === 'Backspace' ? KE.KEYCODE_BACK : e.key === 'Tab' || e.key === 'ContextMenu' ? KE.KEYCODE_MENU : 1000 + (e.keyCode || 0);
-    addEventListener('keydown', (e) => { if (e.repeat && keyCode(e) < 1000) return; if (e.key === 'Tab' || e.key === 'Backspace') e.preventDefault(); this.keysEvents.add(new KE(KE.ACTION_DOWN, keyCode(e))); G.onGameKey && G.onGameKey(e, true); });
+    addEventListener('keydown', (e) => { if (G.ODHeld && G.ODHeld()) return; if (e.repeat && keyCode(e) < 1000) return; if (e.key === 'Tab' || e.key === 'Backspace') e.preventDefault(); this.keysEvents.add(new KE(KE.ACTION_DOWN, keyCode(e))); G.onGameKey && G.onGameKey(e, true); });
     addEventListener('keyup', (e) => { this.keysEvents.add(new KE(KE.ACTION_UP, keyCode(e))); G.onGameKey && G.onGameKey(e, false); });
   }
 

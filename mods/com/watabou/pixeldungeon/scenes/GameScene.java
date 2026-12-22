@@ -223,14 +223,22 @@ public class GameScene extends PixelScene {
 		
 		AttackIndicator attack = new AttackIndicator();
 		attack.camera = uiCamera;
-		attack.setPos( 
-			uiCamera.width - attack.width(), 
-			toolbar.top() - attack.height() );
+		if (wide()) {
+			attack.setPos( toolbar.barRight() + 2, uiCamera.height - attack.height() );
+		} else {
+			attack.setPos( 
+				uiCamera.width - attack.width(), 
+				toolbar.top() - attack.height() );
+		}
 		add( attack );
 		
 		log = new GameLog();
 		log.camera = uiCamera;
-		log.setRect( 0, toolbar.top(), attack.left(),  0 );
+		if (wide()) {
+			log.setRect( 3, uiCamera.height - 3, toolbar.barLeft() - 8, 0 );
+		} else {
+			log.setRect( 2, toolbar.top() - 1, attack.left() - 2, 0 );
+		}
 		add( log );
 		
 		busy = new BusyIndicator();

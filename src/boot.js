@@ -6,6 +6,7 @@
   try {
     const list = await (await fetch((G.BUILD_BASE || 'build/') + 'assets.json')).json();
     for (const n of list.own || []) J.ownAssets.add(n);
+    const fonts = G.ODText ? G.ODText.load() : null;
     let done = 0; const total = list.images.length;
     // pictures are decoded up front, because the game reads them straight away when it needs them
     const step = () => { done++; if (bar) bar.style.width = Math.round(done / total * 100) + '%'; };
@@ -24,6 +25,7 @@
       }
       await viaImage(name); step();
     }));
+    await fonts;
     if (msg) msg.textContent = 'Starting…';
     const app = new $K.PixelDungeon(); G.game = app;
     app.onCreate(null);

@@ -26,7 +26,7 @@ const draw = app.draw, fx = window.ODPost; let fr = 0, real = false; if (fx) { c
   const cat = [K.Potion, K.Scroll, K.Wand, K.Ring, K.Armor, K.Weapon, K.Food];
   J.loadAll();
   const all = Object.keys($K).map(k => $K[k]).filter(c => typeof c === 'function' && c.prototype instanceof K.Item && !cat.includes(c) && !/^(EquipableItem|KindOfWeapon|MeleeWeapon|MissileWeapon|ClassArmor|Bag|Key|Plant_Seed|WndBag_Placeholder|InventoryScroll|SimpleWand|Item)$/.test(c.$key || ''));
-  const mobTypes = ['Rat', 'Albino', 'Gnoll', 'Crab', 'Swarm', 'Thief', 'Bandit', 'Skeleton', 'Shaman', 'Shielded', 'Brute', 'Bat', 'Spinner', 'Elemental', 'Monk', 'Senior', 'Golem', 'Warlock', 'Succubus', 'Eye', 'Scorpio', 'Acidic', 'FetidRat', 'Wraith', 'Mimic', 'Piranha', 'Statue', 'Bee', 'King_Undead', 'Yog_Larva'];
+  const mobTypes = ['Rat', 'Albino', 'Gnoll', 'Crab', 'Swarm', 'Thief', 'Bandit', 'Skeleton', 'Shaman', 'Shielded', 'Brute', 'Bat', 'Spinner', 'Elemental', 'Monk', 'Senior', 'Golem', 'Warlock', 'Succubus', 'Eye', 'Scorpio', 'Acidic', 'FetidRat', 'Wraith', 'Mimic', 'Piranha', 'Statue', 'Bee', 'King_Undead', 'Yog_Larva', 'BogToad', 'Jailer', 'CrystalBeetle', 'ClockworkBomber', 'VoidStalker', 'TreasureGoblin'];
   let itemQ = [], mobQ = [];
   const freeNear = () => { const h = D.hero, c = [...K.Level.NEIGHBOURS8].map(d => h.$pos + d).filter(c => K.Level.passable[c] && !K.Actor.findChar(c)); return c.length ? pick(c) : -1; };
   const press = () => { const w = top(); if (!w) return false; windows.add(w.constructor.$key || w.constructor.name || 'inline');
@@ -73,6 +73,7 @@ const draw = app.draw, fx = window.ODPost; let fr = 0, real = false; if (fx) { c
           else if (r < 85) { doing = 'search'; h.search(true); }
           else if (r < 86) { doing = 'save and load'; closeAll(); app.$scene.pause(); K.InterlevelScene.mode = K.InterlevelScene_Mode.CONTINUE; K.Game.switchScene(K.InterlevelScene); frame(2); if (!wait(playable)) { note(new Error('could not load the save: ' + app.$scene.constructor.$key), 'stuck'); start(); } }
           else if (r < 88) { doing = 'trap'; const c = freeNear(); if (c >= 0) { const tr = pick(['TOXIC_TRAP', 'FIRE_TRAP', 'PARALYTIC_TRAP', 'POISON_TRAP', 'ALARM_TRAP', 'LIGHTNING_TRAP', 'GRIPPING_TRAP', 'SUMMONING_TRAP']); K.Level.set(c, K.Terrain[tr]); K.GameScene.updateMap(c); K.GameScene.handleCell(c); } }
+          else if (r < 91 && window.OptimumDungeon) { const g = pick(Object.keys(OptimumDungeon.actions())); if (g !== 'nextFloor') { doing = 'gift ' + g; OptimumDungeon.action(g, { by: 'Zoë 🌹 名前', count: 1 + R(3), gift: 'Rose' }); await new Promise(r => setTimeout(r, 70)); } }
           else { doing = 'walking'; let c; do { c = R(1024); } while (!K.Level.passable[c]); if (R(3) === 0 && !K.Actor.findChar(c)) { h.$pos = c; h.$sprite.place(c); D.observe(); } else { L.mapped.fill && L.mapped.fill(true); K.GameScene.handleCell(c); } }
         }
       } catch (e) { note(e, 'crash'); closeAll(); }
@@ -92,12 +93,13 @@ const draw = app.draw, fx = window.ODPost; let fr = 0, real = false; if (fx) { c
       if (L.$map[L.exit] === K.Terrain.LOCKED_EXIT || (L.map && L.map[L.exit] === K.Terrain.LOCKED_EXIT)) { if (!h.belongings.getKey(K.SkeletonKey, dep)) { const got = [...Array(L.heaps.size()).keys()].some(i => list(L.heaps.valueAt(i).items).some(x => x instanceof K.SkeletonKey)); if (!got) note(new Error('no skeleton key was dropped'), 'check'); } K.Level.set(L.exit, K.Terrain.UNLOCKED_EXIT); K.GameScene.updateMap(L.exit); }
     } catch (e) { note(e, 'crash'); }
     let ok = false; for (let i = 0; i < 60 && !ok; i++) { god(); closeAll(); const hh = D.hero; if (playable() && D.depth === dep && hh.$ready) { hh.$pos = D.$level.exit; hh.$sprite.place(hh.$pos); K.GameScene.handleCell(hh.$pos); } frame(6); ok = D.depth > dep && playable(); }
-    if (!ok) { note(new Error('could not leave the floor'), 'stuck'); K.InterlevelScene.mode = K.InterlevelScene_Mode.DESCEND; K.Game.switchScene(K.InterlevelScene); frame(2); wait(playable); if (D.depth <= dep) break; }
+    if (!ok) { const hh = D.hero, e = D.$level.exit, w = top(), hp = D.$level.heaps.get(e), c = K.Actor.findChar(e);
+      note(new Error(`could not leave the floor: scene ${app.$scene.constructor.$key}, ready ${hh.$ready}, alive ${hh.isAlive()}, paralysed ${hh.paralysed}, rooted ${hh.rooted}, at ${hh.$pos} exit ${e} tile ${D.$level.$map[e]}, window ${w && w.constructor.$key}, pile ${hp && hp.type + ' ' + hp.peek().constructor.$key}, on it ${c && c.constructor.$key}, buffs ${[...hh.buffs()].map(b => b.constructor.$key)}, action ${hh.curAction && hh.curAction.constructor.$key}, turn ${K.Actor.current && K.Actor.current.constructor.$key}`), 'stuck'); K.InterlevelScene.mode = K.InterlevelScene_Mode.DESCEND; K.Game.switchScene(K.InterlevelScene); frame(2); wait(playable); if (D.depth <= dep) break; }
     console.log(`BOT floor ${dep} done, ${errs.size} different errors so far`); await new Promise(r => setTimeout(r));
   }
   // the end of the game
   doing = 'amulet and ending'; closeAll(); try { new K.Amulet().doPickUp(D.hero); frame(20); if (sceneIs(K.AmuletScene)) { K.Game.switchScene(K.GameScene); frame(10); } D.win('test'); K.Game.switchScene(K.SurfaceScene); frame(30); K.Game.switchScene(K.RankingsScene); frame(10); } catch (e) { note(e, 'crash'); }
   // dying
   doing = 'dying'; try { start(); closeAll(); D.hero.damage(9999, D.hero); frame(60); K.Game.switchScene(K.RankingsScene); frame(10); } catch (e) { note(e, 'crash'); }
-  return { depth: D.depth, floors, items, mobs: [...mobs], windows: [...windows], errors: [...errs.values()].filter(e => !/^info/.test(e.what)) };
+  return { bosses: [...mobs].filter(m => /Goo|Tengu|DM300|^King$|Yog/.test(m)), depth: D.depth, floors, items, mobs: [...mobs], windows: [...windows], errors: [...errs.values()].filter(e => !/^info/.test(e.what)) };
 };
